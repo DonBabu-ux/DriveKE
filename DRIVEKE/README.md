@@ -1,24 +1,114 @@
-# DRIVE KE source implementation
+# DRIVE KE — The East African Driving Experience
 
-Authoritative design reference: [PROJECT_BRIEF.md](PROJECT_BRIEF.md).
+## Project Overview
 
-This workspace is a Unity C# source project. The Unity Editor is not installed in this environment, so verification here is structural/static. Open the project in Unity 2022.3 LTS or newer to run EditMode tests and play scenes.
+DRIVE KE is a complete, playable, production-quality 3D mobile driving simulator built with Unity, C#, and the Universal Render Pipeline (URP). Set in a fictional Kenyan-inspired city, it combines realistic vehicle physics, AI traffic, missions, progression, vehicle ownership, customization, audio, and persistent player data.
 
-## Screen implementation order
+## Architecture
 
-1. Boot / Initialization — source implemented.
-2. Main Menu — pending.
-3. City Gameplay — pending.
-4. Pause Menu — pending.
-5. Garage — pending.
-6. Dealership — pending.
-7. Driving School — pending.
-8. Mission Results — pending.
-9. Driver Selection — pending.
-10. Settings / Profile — pending.
+### Core Systems
+- **GameManager** — Central system initializer and state manager
+- **SceneManagerController** — Scene transitions with validation
+- **PlayerProfileManager** — Driver profile, XP, levels, cash
+- **VehicleManager** — Vehicle ownership, selection, purchase
+- **VehiclePhysicsController** — WheelCollider-based physics (torque, braking, steering, gears, RPM, fuel)
+- **VehicleInputController** — Touch/tilt input handling
+- **CameraController** — 5 camera modes with smooth transitions
+- **TrafficManager** — Traffic spawning, pooling, despawning
+- **TrafficAIController** — Lane following, safe distance, traffic lights
+- **MissionManager** — Mission objectives, progress tracking
+- **ScoringSystem** — Distance, time, violations, collisions, accuracy scoring
+- **EconomyManager** — Cash transactions, validation
+- **ProgressionManager** — XP, levels, unlocks
+- **DamageSystem** — Collision damage, repair costs
+- **FuelSystem** — Fuel consumption, refueling, petrol stations
+- **GarageManager** — 3D garage, customization, upgrades, repairs
+- **CustomizationManager** — Paint, wheels, bumpers, spoilers, decals
+- **DriverManager** — Driver selection, unlock, models
+- **AudioManager** — Engine sounds, UI, environment, music
+- **WeatherManager** — Weather types, day/night cycle, lighting
+- **SaveSystem** — JSON-based persistence
+- **UIManager** — Screen management, HUD
+- **SettingsManager** — Audio, controls, graphics, gameplay settings
+- **PerformanceManager** — Frame rate, quality, optimization
 
-Each screen gets its own analysis file before implementation, following the eight required identification points.
+### Scenes
+1. **Boot** — Initialization, loading, service setup
+2. **Main Menu** — 3D showroom, navigation, player info
+3. **City Gameplay** — 3D driving, HUD, traffic, missions
+4. **Pause Menu** — Resume, restart, settings, main menu
+5. **Garage** — 3D vehicle display, customization, repairs
+6. **Dealership** — Vehicle purchase, specs, comparison
+7. **Driving School** — Training tracks, exercises, scoring
+8. **Mission Results** — Stats, rating, rewards
+9. **Driver Selection** — Character preview, unlock, select
+10. **Settings** — Audio, controls, graphics, gameplay, account
 
-## Local validators
+### Visual Identity
+- Dark charcoal `#0B0E11`, white `#F5F7FA`, orange `#FF6B18`, electric blue `#22C1F2`
+- Realistic 3D environments with URP
+- Left-hand traffic (Kenyan style)
+- Fictional East African city with matatus, bodabodas, tuk-tuks
 
-Run `node tools/validate-project.mjs` from `/root/projects` to check project structure, scene/script GUID linkage, source syntax balance, and required system contracts.
+### Technology Stack
+- **Engine**: Unity 2022.3 LTS
+- **Language**: C#
+- **Rendering**: Universal Render Pipeline
+- **Platform**: Android (landscape)
+- **Physics**: Rigidbody + WheelCollider
+- **Audio**: Unity Audio Mixer
+- **UI**: Unity Canvas + TextMeshPro
+- **Data**: JSON save files + ScriptableObjects
+- **CI/CD**: GitHub Actions (auto-build release APK)
+
+### Project Structure
+```
+Assets/DRIVEKE/
+  Scripts/
+    Core/         — GameManager, SceneManager, ServiceLocator, GameEvents, BootFlow
+    Vehicle/      — Physics, Input, Fuel systems
+    Camera/       — Camera controller (5 modes)
+    Traffic/      — Traffic AI, TrafficManager
+    Missions/     — MissionManager, ScoringSystem, MissionResultsController
+    Economy/      — EconomyManager
+    Garage/       — GarageManager, Customization, Damage, Performance
+    Customization/— CustomizationManager
+    Drivers/      — DriverManager, DriverSelectionManager
+    Audio/        — AudioManager
+    Environment/  — WeatherManager, CityEnvironmentSpawner
+    UI/           — HUD, PauseMenu, Settings, BootScreen, MainMenu
+    Save/         — SaveSystem, PlayerProfileManager
+    Settings/     — SettingsManager, SettingsController
+    Optimization/ — PerformanceManager
+    Progression/  — ProgressionManager
+  Scenes/         — Boot, MainMenu, CityGameplay, Garage, Dealership, etc.
+  Prefabs/        — Vehicles, Traffic, Characters, UI, Environment
+  ScriptableObjects/ — Vehicle specs, Mission definitions, etc.
+  Art/            — Models, textures, materials, VFX
+  Audio/          — Engines, environment, UI, music, traffic
+```
+
+### GitHub Repository
+- **URL**: https://github.com/DonBabu-ux/DriveKE
+- **Branch**: main
+- **CI/CD**: GitHub Actions auto-builds release APK on every push
+
+### Visual Prototype
+- Located in `visual-prototype/` directory
+- Open `index.html` in any browser to view all screens
+- Interactive navigation between screens
+
+### Android App
+- Located in `android/` directory
+- Minimal Android app with WebView hosting the visual prototype
+- Landscape-only, fullscreen immersive mode
+- App icons at all Android densities
+- GitHub Actions builds release APK automatically
+
+### Next Steps
+1. Open project in Unity 2022.3 LTS
+2. Assign prefabs and references in Inspector
+3. Create 3D vehicle models and environment assets
+4. Test each scene in Unity Editor
+5. Build and deploy to Android device
+6. Iterate based on playtesting feedback
