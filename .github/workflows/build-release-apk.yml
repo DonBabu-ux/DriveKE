@@ -26,12 +26,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platforms;android-33
-            build-tools;34.0.0
+      - name: Install Android SDK
+        run: |
+          # Set up Android SDK
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          
+          # Install required packages
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses 2>/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-33" "build-tools;34.0.0" 2>&1 | tail -20
 
       - name: Setup Gradle
         uses: gradle/gradle-build-action@v3
@@ -47,8 +50,9 @@ jobs:
 
       - name: Build Release APK
         working-directory: android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          export ANDROID_HOME=$ANDROID_SDK_ROOT
           gradle assembleRelease --no-daemon --stacktrace 2>&1 | tail -50
 
       - name: Find APK
