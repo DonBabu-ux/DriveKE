@@ -1,158 +1,458 @@
-using DRIVEKE.Settings;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
+using DRIVEKE.Core;
+using DRIVEKE.Settings;
 
 namespace DRIVEKE.Audio
 {
     /// <summary>
-    /// Audio channel owner. Uses an AudioMixer when authored; otherwise creates functional procedural UI tones.
-    /// Provides access via ServiceLocator for other systems.
+    /// Full audio system: vehicle engines, environment, UI, music.
+    /// Uses Audio Mixer for channel control.
     /// </summary>
     public sealed class AudioManager : MonoBehaviour
     {
-        private AudioMixer _mixer;
-        private AudioSource _uiSource;
-        private AudioSource _ambientSource;
-        private SettingsManager _settings;
-        private AudioClip _confirmClip;
-        private AudioClip _noticeClip;
-        private AudioClip _hornClip;
+        [Header("Audio Mixer")]
+        public AudioMixer audioMixer;
+        public AudioMixerGroup masterGroup;
+        public AudioMixerGroup musicGroup;
+        public AudioMixerGroup sfxGroup;
+        public AudioMixerGroup engineGroup;
+        public AudioMixerGroup environmentGroup;
 
-        public bool IsInitialized { get; private set; }
-        public string ChannelReport { get; private set; } = "Audio not initialized";
+        [Header("Vehicle Audio")]
+        public AudioSource engineSource;
+        public AudioClip engineIdleClip;
+        public AudioClip engineRevClip;
+        public float enginePitchMin = 0.5f;
+        public float enginePitchMax = 2.0f;
+        public float engineVolumeMin = 0.3f;
+        public float engineVolumeMax = 1.0f;
 
-        // Singleton instance for easy access
+        [Header("UI Audio")]
+        public AudioSource uiSource;
+        public AudioClip buttonClickClip;
+        public AudioClip confirmClip;
+        public AudioClip noticeClip;
+        public AudioClip unlockClip;
+        public AudioClip levelUpClip;
+        public AudioClip missionCompleteClip;
+        public AudioClip missionFailedClip;
+
+        [Header("Environment Audio")]
+        public AudioSource ambientSource;
+        public AudioClip cityAmbienceClip;
+        public AudioClip trafficAmbienceClip;
+        public AudioClip birdsClip;
+        public AudioClip windClip;
+        public AudioSource rainSource;
+        public AudioClip rainClip;
+        public AudioClip thunderClip;
+
+        [Header("Vehicle SFX")]
+        public AudioSource sfxSource;
+        public AudioClip hornClip;
+        public AudioClip brakeClip;
+        public AudioClip tireSquealClip;
+        public AudioClip collisionClip;
+        public AudioClip indicatorClickClip;
+        public AudioClip gearShiftClip;
+
+        [Header("Music")]
+        public AudioSource musicSource;
+        public AudioClip mainMenuMusic;
+        public AudioClip garageMusic;
+        public AudioClip gameplayMusic;
+        public AudioClip missionResultsMusic;
+
+        [Header("Settings")]
+        public SettingsManager settings;
+
+        // Singleton
         public static AudioManager Instance { get; private set; }
 
-        public void Initialize(SettingsManager settings)
+        private float currentEngineRPM = 0f;
+        private float targetEngineRPM = 0f;
+        private bool isEngineRunning = false;
+
+        private void Awake()
         {
-            _settings = settings;
-            _mixer = Resources.Load<AudioMixer>("Audio/Mixers/DRIVEKEMixer");
-
-            GameObject audioObject = new GameObject("AudioManager");
-            Instance = audioObject.AddComponent<AudioManager>();
-
-            _uiSource = audioObject.AddComponent<AudioSource>();
-            _uiSource.playOnAwake = false;
-            _uiSource.spatialBlend = 0f;
-
-            _ambientSource = audioObject.AddComponent<AudioSource>();
-            _ambientSource.playOnAwake = false;
-            _ambientSource.loop = true;
-            _ambientSource.spatialBlend = 0f;
-
-            if (_mixer != null)
+            if (Instance != null && Instance != this)
             {
-                AudioMixerGroup[] uiGroups = _mixer.FindMatchingGroups("UI");
-                AudioMixerGroup[] envGroups = _mixer.FindMatchingGroups("Environment");
-                if (uiGroups.Length > 0)
-                {
-                    _uiSource.outputAudioMixerGroup = uiGroups[0];
-                }
-
-                if (envGroups.Length > 0)
-                {
-                    _ambientSource.outputAudioMixerGroup = envGroups[0];
-                }
+                Destroy(gameObject);
+                return;
             }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
 
-            _confirmClip = CreateToneClip("drke_ui_confirm", 660f, 0.12f, 0.18f);
-            _noticeClip = CreateToneClip("drke_ui_notice", 440f, 0.09f, 0.12f);
-            _hornClip = Resources.Load<AudioClip>("Audio/Clips/drke_horn") ?? CreateProceduralHornClip();
+            // Create audio sources if not assigned
+            if (engineSource == null) engineSource = gameObject.AddComponent<AudioSource>();
+            if (uiSource == null) uiSource = gameObject.AddComponent<AudioSource>();
+            if (ambientSource == null) ambientSource = gameObject.AddComponent<AudioSource>();
+            if (rainSource == null) rainSource = gameObject.AddComponent<AudioSource>();
+            if (sfxSource == null) sfxSource = gameObject.AddComponent<AudioSource>();
+            if (musicSource == null) musicSource = gameObject.AddComponent<AudioSource>();
+
+            ConfigureAudioSources();
+        }
+
+        private void Start()
+        {
+            if (ServiceLocator.TryGet<SettingsManager>(out var sm))
+                settings = sm;
 
             ApplyVolumes();
-            IsInitialized = true;
-            ChannelReport = _mixer != null ? "Audio mixer connected" : "Procedural audio fallback active";
+            PlayAmbient();
         }
 
-        public void ApplyVolumes()
+        private void ConfigureAudioSources()
         {
-            if (_settings == null) return;
+            engineSource.loop = true;
+            engineSource.playOnAwake = false;
+            engineSource.spatialBlend = 0f;
 
-            if (_mixer != null)
+            uiSource.loop = false;
+            uiSource.playOnAwake = false;
+            uiSource.spatialBlend = 0f;
+
+            ambientSource.loop = true;
+            ambientSource.playOnAwake = false;
+            ambientSource.spatialBlend = 0f;
+
+            rainSource.loop = true;
+            rainSource.playOnAwake = false;
+            rainSource.spatialBlend = 0f;
+
+            sfxSource.loop = false;
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;
+
+            musicSource.loop = true;
+            musicSource.playOnAwake = false;
+            musicSource.spatialBlend = 0f;
+
+            // Assign mixer groups
+            if (masterGroup != null) engineSource.outputAudioMixerGroup = masterGroup;
+            if (sfxGroup != null) uiSource.outputAudioMixerGroup = sfxGroup;
+            if (environmentGroup != null) ambientSource.outputAudioMixerGroup = environmentGroup;
+            if (environmentGroup != null) rainSource.outputAudioMixerGroup = environmentGroup;
+            if (sfxGroup != null) sfxSource.outputAudioMixerGroup = sfxGroup;
+            if (musicGroup != null) musicSource.outputAudioMixerGroup = musicGroup;
+        }
+
+        private void Update()
+        {
+            UpdateEngineSound();
+        }
+
+        // === VEHICLE AUDIO ===
+
+        public void StartEngine()
+        {
+            isEngineRunning = true;
+            if (engineSource != null && engineIdleClip != null)
             {
-                SetMixerParameter("MasterVolume", _settings.MasterVolume);
-                SetMixerParameter("MusicVolume", _settings.MusicVolume);
-                SetMixerParameter("SfxVolume", _settings.SfxVolume);
-                SetMixerParameter("EngineVolume", _settings.EngineVolume);
-            }
-            else if (_uiSource != null)
-            {
-                _uiSource.volume = _settings.SfxVolume * _settings.MasterVolume;
-                _ambientSource.volume = _settings.MusicVolume * _settings.MasterVolume;
+                engineSource.clip = engineIdleClip;
+                engineSource.Play();
             }
         }
 
-        public void PlayConfirm()
+        public void StopEngine()
         {
-            if (_uiSource != null && _confirmClip != null)
+            isEngineRunning = false;
+            if (engineSource != null)
             {
-                _uiSource.PlayOneShot(_confirmClip);
+                engineSource.Stop();
             }
         }
 
-        public void PlayNotice()
+        public void UpdateEngineRPM(float rpm, float maxRpm)
         {
-            if (_uiSource != null && _noticeClip != null)
+            targetEngineRPM = rpm;
+            currentEngineRPM = Mathf.Lerp(currentEngineRPM, targetEngineRPM, 0.1f);
+
+            if (engineSource != null && isEngineRunning)
             {
-                _uiSource.PlayOneShot(_noticeClip);
+                float normalizedRPM = Mathf.Clamp01(currentEngineRPM / maxRpm);
+                engineSource.pitch = Mathf.Lerp(enginePitchMin, enginePitchMax, normalizedRPM);
+                engineSource.volume = Mathf.Lerp(engineVolumeMin, engineVolumeMax, normalizedRPM);
             }
         }
 
         public void PlayHorn()
         {
-            if (_uiSource != null && _hornClip != null)
+            if (sfxSource != null && hornClip != null)
             {
-                _uiSource.PlayOneShot(_hornClip);
+                sfxSource.PlayOneShot(hornClip);
+            }
+        }
+
+        public void PlayBrake()
+        {
+            if (sfxSource != null && brakeClip != null)
+            {
+                sfxSource.PlayOneShot(brakeClip);
+            }
+        }
+
+        public void PlayTireSqueal()
+        {
+            if (sfxSource != null && tireSquealClip != null)
+            {
+                sfxSource.PlayOneShot(tireSquealClip);
+            }
+        }
+
+        public void PlayCollision()
+        {
+            if (sfxSource != null && collisionClip != null)
+            {
+                sfxSource.PlayOneShot(collisionClip);
+            }
+        }
+
+        public void PlayIndicatorClick()
+        {
+            if (sfxSource != null && indicatorClickClip != null)
+            {
+                sfxSource.PlayOneShot(indicatorClickClip);
+            }
+        }
+
+        public void PlayGearShift()
+        {
+            if (sfxSource != null && gearShiftClip != null)
+            {
+                sfxSource.PlayOneShot(gearShiftClip);
+            }
+        }
+
+        private void UpdateEngineSound()
+        {
+            if (!isEngineRunning || engineSource == null) return;
+
+            // Smooth pitch transition
+            if (engineSource.isPlaying)
+            {
+                float targetPitch = Mathf.Lerp(enginePitchMin, enginePitchMax, currentEngineRPM / 6000f);
+                engineSource.pitch = Mathf.Lerp(engineSource.pitch, targetPitch, 0.05f);
+            }
+        }
+
+        // === UI AUDIO ===
+
+        public void PlayButtonClick()
+        {
+            if (uiSource != null && buttonClickClip != null)
+            {
+                uiSource.PlayOneShot(buttonClickClip);
+            }
+        }
+
+        public void PlayConfirm()
+        {
+            if (uiSource != null && confirmClip != null)
+            {
+                uiSource.PlayOneShot(confirmClip);
+            }
+        }
+
+        public void PlayNotice()
+        {
+            if (uiSource != null && noticeClip != null)
+            {
+                uiSource.PlayOneShot(noticeClip);
+            }
+        }
+
+        public void PlayUnlock()
+        {
+            if (uiSource != null && unlockClip != null)
+            {
+                uiSource.PlayOneShot(unlockClip);
+            }
+        }
+
+        public void PlayLevelUp()
+        {
+            if (uiSource != null && levelUpClip != null)
+            {
+                uiSource.PlayOneShot(levelUpClip);
+            }
+        }
+
+        public void PlayMissionComplete()
+        {
+            if (uiSource != null && missionCompleteClip != null)
+            {
+                uiSource.PlayOneShot(missionCompleteClip);
+            }
+        }
+
+        public void PlayMissionFailed()
+        {
+            if (uiSource != null && missionFailedClip != null)
+            {
+                uiSource.PlayOneShot(missionFailedClip);
+            }
+        }
+
+        // === ENVIRONMENT AUDIO ===
+
+        public void PlayAmbient()
+        {
+            if (ambientSource != null && cityAmbienceClip != null)
+            {
+                ambientSource.clip = cityAmbienceClip;
+                ambientSource.Play();
+            }
+        }
+
+        public void PlayTrafficAmbience()
+        {
+            if (ambientSource != null && trafficAmbienceClip != null)
+            {
+                ambientSource.clip = trafficAmbienceClip;
+                ambientSource.Play();
+            }
+        }
+
+        public void PlayRain()
+        {
+            if (rainSource != null && rainClip != null)
+            {
+                rainSource.clip = rainClip;
+                rainSource.Play();
+            }
+        }
+
+        public void StopRain()
+        {
+            if (rainSource != null)
+            {
+                rainSource.Stop();
+            }
+        }
+
+        public void PlayThunder()
+        {
+            if (sfxSource != null && thunderClip != null)
+            {
+                sfxSource.PlayOneShot(thunderClip);
+            }
+        }
+
+        // === MUSIC ===
+
+        public void PlayMainMenuMusic()
+        {
+            PlayMusic(mainMenuMusic);
+        }
+
+        public void PlayGarageMusic()
+        {
+            PlayMusic(garageMusic);
+        }
+
+        public void PlayGameplayMusic()
+        {
+            PlayMusic(gameplayMusic);
+        }
+
+        public void PlayMissionResultsMusic()
+        {
+            PlayMusic(missionResultsMusic);
+        }
+
+        public void StopMusic()
+        {
+            if (musicSource != null)
+            {
+                musicSource.Stop();
+            }
+        }
+
+        private void PlayMusic(AudioClip clip)
+        {
+            if (musicSource != null && clip != null)
+            {
+                musicSource.clip = clip;
+                musicSource.Play();
+            }
+        }
+
+        // === VOLUME CONTROL ===
+
+        public void ApplyVolumes()
+        {
+            if (settings == null) return;
+
+            if (audioMixer != null)
+            {
+                SetMixerParameter("MasterVolume", settings.MasterVolume);
+                SetMixerParameter("MusicVolume", settings.MusicVolume);
+                SetMixerParameter("SfxVolume", settings.SfxVolume);
+                SetMixerParameter("EngineVolume", settings.EngineVolume);
+            }
+            else
+            {
+                // Fallback: direct volume control
+                if (engineSource != null)
+                    engineSource.volume = settings.EngineVolume * settings.MasterVolume;
+                if (uiSource != null)
+                    uiSource.volume = settings.SfxVolume * settings.MasterVolume;
+                if (ambientSource != null)
+                    ambientSource.volume = settings.MusicVolume * settings.MasterVolume;
+                if (rainSource != null)
+                    rainSource.volume = settings.MusicVolume * settings.MasterVolume;
+                if (sfxSource != null)
+                    sfxSource.volume = settings.SfxVolume * settings.MasterVolume;
+                if (musicSource != null)
+                    musicSource.volume = settings.MusicVolume * settings.MasterVolume;
             }
         }
 
         private void SetMixerParameter(string name, float linearVolume)
         {
             float db = linearVolume <= 0.0001f ? -80f : 20f * Mathf.Log10(linearVolume);
-            _mixer.SetFloat(name, db);
+            audioMixer.SetFloat(name, db);
         }
 
-        private AudioClip CreateToneClip(string name, float frequency, float duration, float amplitude)
+        public void SetMasterVolume(float volume)
         {
-            int sampleRate = 22050;
-            int sampleCount = Mathf.Max(1, Mathf.FloorToInt(sampleRate * duration));
-            float[] samples = new float[sampleCount];
-
-            for (int i = 0; i < sampleCount; i++)
+            if (settings != null)
             {
-                float t = i / (float)sampleRate;
-                float envelope = 1f - (i / (float)sampleCount);
-                samples[i] = Mathf.Sin(2f * Mathf.PI * frequency * t) * amplitude * envelope;
+                settings.SetVolume("master", volume);
+                ApplyVolumes();
             }
-
-            AudioClip clip = AudioClip.Create(name, sampleCount, 1, sampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
         }
 
-        private AudioClip CreateProceduralHornClip()
+        public void SetMusicVolume(float volume)
         {
-            // Create a simple honk sound - two tones with decay
-            int sampleRate = 22050;
-            int sampleCount = Mathf.Max(1, sampleRate * 1); // 1 second
-            float[] samples = new float[sampleCount];
-
-            for (int i = 0; i < sampleCount; i++)
+            if (settings != null)
             {
-                float t = i / (float)sampleRate;
-                // Double horn tone with different frequencies
-                float tone1 = Mathf.Sin(2f * Mathf.PI * 330f * t) * 0.3f;
-                float tone2 = Mathf.Sin(2f * Mathf.PI * 294f * t) * 0.3f;
-                // Envelope: quick attack, slower decay
-                float envelope = 1f - (i / (float)sampleCount);
-                envelope = envelope * envelope; // square-envelope approximation
-                samples[i] = (tone1 + tone2) * envelope * 0.2f;
+                settings.SetVolume("music", volume);
+                ApplyVolumes();
             }
+        }
 
-            AudioClip clip = AudioClip.Create("drke_horn", sampleCount, 1, sampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
+        public void SetSfxVolume(float volume)
+        {
+            if (settings != null)
+            {
+                settings.SetVolume("sfx", volume);
+                ApplyVolumes();
+            }
+        }
+
+        public void SetEngineVolume(float volume)
+        {
+            if (settings != null)
+            {
+                settings.SetVolume("engine", volume);
+                ApplyVolumes();
+            }
         }
     }
 }
