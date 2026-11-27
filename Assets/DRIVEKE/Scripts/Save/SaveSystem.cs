@@ -1,157 +1,254 @@
 using System;
 using System.IO;
 using UnityEngine;
+using DRIVEKE.Core;
 
 namespace DRIVEKE.Save
 {
-    public sealed class SaveResult
-    {
-        public SaveData Data;
-        public bool WasCorrupt;
-        public string Message;
-    }
-
     /// <summary>
-    /// JSON save management with backup-on-corruption and deterministic defaults.
+    /// Handles saving and loading game data to/from disk.
+    /// Uses JSON format for human-readable saves.
     /// </summary>
-    public sealed class SaveSystem
+    public sealed class SaveSystem : MonoBehaviour
     {
-        public const int CurrentVersion = 1;
+        [Header("Save Settings")]
+        public string saveFileName = "driveke_save.json";
+        public bool autoSave = true;
+        public float autoSaveInterval = 60f;
 
-        private readonly string _directory;
-        private readonly string _filePath;
+        private string savePath;
+        private GameSaveData currentSaveData;
+        private float autoSaveTimer = 0f;
 
-        public SaveSystem(string directory)
+        private void Awake()
         {
-            _directory = directory;
-            _filePath = Path.Combine(directory, "profile.json");
+            savePath = Path.Combine(Application.persistentDataPath, saveFileName);
         }
 
-        public string FilePath => _filePath;
-
-        public SaveResult LoadOrCreate()
+        private void Start()
         {
-            Directory.CreateDirectory(_directory);
-
-            if (!File.Exists(_filePath))
-            {
-                SaveData fresh = CreateFreshSave();
-                Write(fresh);
-                return new SaveResult { Data = fresh, WasCorrupt = false, Message = "New driver profile created." };
-            }
-
-            string raw = File.ReadAllText(_filePath);
-            if (TryParse(raw, out SaveData parsed))
-            {
-                return new SaveResult { Data = parsed, WasCorrupt = false, Message = "Save integrity verified." };
-            }
-
-            string backupPath = _filePath + ".corrupt." + DateTime.UtcNow.Ticks;
-            File.Copy(_filePath, backupPath, true);
-            SaveData recovered = CreateFreshSave();
-            Write(recovered);
-            return new SaveResult
-            {
-                Data = recovered,
-                WasCorrupt = true,
-                Message = "Corrupt save backed up and recovered."
-            };
+            LoadGame();
         }
 
-        public void Save(SaveData data)
+        private void Update()
         {
-            if (data == null)
+            if (autoSave)
             {
-                throw new ArgumentNullException(nameof(data));
+                autoSaveTimer += Time.deltaTime;
+                if (autoSaveTimer >= autoSaveInterval)
+                {
+                    autoSaveTimer = 0f;
+                    SaveGame();
+                }
             }
-
-            data.lastSavedUtc = DateTime.UtcNow.ToString("o");
-            Write(data);
         }
 
-        public static SaveData CreateFreshSave()
+        /// <summary>
+        /// Initialize the save system.
+        /// </summary>
+        public void Initialize()
         {
-            SaveData data = new SaveData { version = CurrentVersion };
-            Sanitize(data);
-            return data;
+            savePath = Path.Combine(Application.persistentDataPath, saveFileName);
+            LoadGame();
         }
 
-        public static bool TryParse(string json, out SaveData data)
+        /// <summary>
+        /// Save the current game state.
+        /// </summary>
+        public void SaveGame()
         {
-            data = null;
-            if (string.IsNullOrWhiteSpace(json))
+            if (currentSaveData == null)
             {
-                return false;
+                currentSaveData = CreateDefaultSaveData();
             }
+
+            // Update save data from managers
+            UpdateSaveData();
 
             try
             {
-                SaveData parsed = JsonUtility.FromJson<SaveData>(json);
-                if (parsed == null || parsed.version != CurrentVersion)
+                string json = JsonUtility.ToJson(currentSaveData, true);
+                File.WriteAllText(savePath, json);
+                Debug.Log($"Game saved to: {savePath}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError($"Failed to save game: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Load the game state.
+        /// </summary>
+        public void LoadGame()
+        {
+            if (File.Exists(savePath))
+            {
+                try
                 {
-                    return false;
+                    string json = File.ReadAllText(savePath);
+                    currentSaveData = JsonUtility.FromJson<GameSaveData>(json);
+                    ApplySaveData();
+                    Debug.Log("Game loaded successfully.");
                 }
-
-                Sanitize(parsed);
-                data = parsed;
-                return true;
+                catch (System.Exception e)
+                {
+                    Debug.LogError($"Failed to load game: {e.Message}");
+                    currentSaveData = CreateDefaultSaveData();
+                }
             }
-            catch (Exception exception)
+            else
             {
-                Debug.LogWarning("DRIVE KE save parse failed: " + exception.Message);
-                return false;
+                Debug.Log("No save file found. Creating new save.");
+                currentSaveData = CreateDefaultSaveData();
             }
         }
 
-        private static void Sanitize(SaveData data)
+        /// <summary>
+        /// Delete the save file.
+        /// </summary>
+        public void DeleteSave()
         {
-            if (data.profile == null)
+            if (File.Exists(savePath))
             {
-                data.profile = new PlayerProfileData();
+                File.Delete(savePath);
+                currentSaveData = CreateDefaultSaveData();
+                Debug.Log("Save file deleted.");
             }
-
-            if (data.settings == null)
-            {
-                data.settings = new GameSettingsData();
-            }
-
-            if (string.IsNullOrWhiteSpace(data.profile.username))
-            {
-                data.profile.username = "Driver";
-            }
-
-            data.profile.level = Mathf.Clamp(data.profile.level, 1, 5);
-            data.profile.xp = Mathf.Max(0, data.profile.xp);
-            data.profile.cashKSh = Mathf.Max(0L, data.profile.cashKSh);
-
-            if (string.IsNullOrWhiteSpace(data.profile.selectedVehicleId))
-            {
-                data.profile.selectedVehicleId = "mamba_100";
-            }
-
-            if (string.IsNullOrWhiteSpace(data.profile.selectedDriverId))
-            {
-                data.profile.selectedDriverId = "driver_default";
-            }
-
-            data.ownedVehicleIds = data.ownedVehicleIds ?? new System.Collections.Generic.List<string>();
-            data.completedMissionIds = data.completedMissionIds ?? new System.Collections.Generic.List<string>();
-            data.claimedRewardIds = data.claimedRewardIds ?? new System.Collections.Generic.List<string>();
-            data.ledger = data.ledger ?? new System.Collections.Generic.List<EconomyTransaction>();
-            data.transactionSequence = Mathf.Max(0L, data.transactionSequence);
-            data.settings.masterVolume = Mathf.Clamp01(data.settings.masterVolume);
-            data.settings.musicVolume = Mathf.Clamp01(data.settings.musicVolume);
-            data.settings.sfxVolume = Mathf.Clamp01(data.settings.sfxVolume);
-            data.settings.engineVolume = Mathf.Clamp01(data.settings.engineVolume);
-            data.settings.qualityLevel = Mathf.Clamp(data.settings.qualityLevel, 0, 3);
-            data.settings.trafficDensity = Mathf.Clamp01(data.settings.trafficDensity);
         }
 
-        private void Write(SaveData data)
+        /// <summary>
+        /// Check if a save file exists.
+        /// </summary>
+        public bool HasSave()
         {
-            string temp = _filePath + ".tmp";
-            File.WriteAllText(temp, JsonUtility.ToJson(data, true));
-            File.Move(temp, _filePath, true);
+            return File.Exists(savePath);
         }
+
+        /// <summary>
+        /// Get the current save data.
+        /// </summary>
+        public GameSaveData GetSaveData()
+        {
+            return currentSaveData;
+        }
+
+        /// <summary>
+        /// Set the current save data.
+        /// </summary>
+        public void SetSaveData(GameSaveData data)
+        {
+            currentSaveData = data;
+        }
+
+        private GameSaveData CreateDefaultSaveData()
+        {
+            return new GameSaveData
+            {
+                version = 1,
+                profile = new PlayerProfileData
+                {
+                    username = "Driver",
+                    level = 1,
+                    xp = 0,
+                    cashKSh = 0,
+                    selectedVehicleId = "mamba_100",
+                    selectedDriverId = "driver_default"
+                },
+                settings = new GameSettingsData
+                {
+                    masterVolume = 0.85f,
+                    musicVolume = 0.55f,
+                    sfxVolume = 0.9f,
+                    engineVolume = 0.75f,
+                    fuelConsumptionEnabled = true,
+                    tiltSteeringEnabled = false,
+                    cameraShakeEnabled = true,
+                    rainGripEnabled = true,
+                    qualityLevel = 1,
+                    trafficDensity = 0.7f
+                },
+                ownedVehicleIds = new List<string> { "mamba_100" },
+                completedMissionIds = new List<string>(),
+                claimedRewardIds = new List<string>(),
+                ledger = new List<EconomyTransaction>(),
+                transactionSequence = 0,
+                lastSavedUtc = System.DateTime.UtcNow.ToString("o")
+            };
+        }
+
+        private void UpdateSaveData()
+        {
+            if (currentSaveData == null) return;
+
+            // Update from managers
+            if (ServiceLocator.TryGet<PlayerProfileManager>(out var profile))
+            {
+                currentSaveData.profile = profile.Data;
+            }
+
+            if (ServiceLocator.TryGet<SettingsManager>(out var settings))
+            {
+                currentSaveData.settings = settings.Data;
+            }
+
+            if (ServiceLocator.TryGet<VehicleManager>(out var vehicles))
+            {
+                currentSaveData.ownedVehicleIds = new List<string>(vehicles.OwnedVehicleIds);
+            }
+
+            currentSaveData.lastSavedUtc = System.DateTime.UtcNow.ToString("o");
+        }
+
+        private void ApplySaveData()
+        {
+            if (currentSaveData == null) return;
+
+            // Apply to managers
+            if (ServiceLocator.TryGet<PlayerProfileManager>(out var profile))
+            {
+                profile.ApplyData(currentSaveData.profile);
+            }
+
+            if (ServiceLocator.TryGet<SettingsManager>(out var settings))
+            {
+                settings.ApplyData(currentSaveData.settings);
+            }
+
+            if (ServiceLocator.TryGet<VehicleManager>(out var vehicles))
+            {
+                vehicles.ApplyOwnedVehicles(currentSaveData.ownedVehicleIds);
+            }
+        }
+
+        private void OnApplicationPause(bool pause)
+        {
+            if (pause)
+            {
+                SaveGame();
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveGame();
+        }
+    }
+
+    /// <summary>
+    /// Game save data structure.
+    /// </summary>
+    [System.Serializable]
+    public class GameSaveData
+    {
+        public int version = 1;
+        public PlayerProfileData profile;
+        public GameSettingsData settings;
+        public List<string> ownedVehicleIds;
+        public List<string> completedMissionIds;
+        public List<string> claimedRewardIds;
+        public List<EconomyTransaction> ledger;
+        public long transactionSequence;
+        public string lastSavedUtc;
     }
 }
