@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DRIVE KE - Visual Prototype</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Safe area container -->
+    <div id="safe-area">
+        <!-- Main Menu Screen -->
+        <div id="screen-main-menu" class="screen">
+            <div class="showroom-bg">
+                <div class="showroom-vehicle">
+                    <div class="vehicle-body"></div>
+                    <div class="idle-light"></div>
+                </div>
+                <div class="showroom-floor"></div>
+            </div>
+            <div class="player-info-panel">
+                <div class="username">DonBabu</div>
+                <div class="rank">L3 PROFESSIONAL DRIVER</div>
+                <div class="xp-bar">
+                    <div class="xp-fill" style="width: 65%"></div>
+                </div>
+                <div class="xp-text">2,340 / 3,600 XP</div>
+                <div class="cash">KSh 12,340</div>
+                <div class="vehicles">3 vehicles</div>
+                <div class="selected-vehicle">MAMBA 100</div>
+            </div>
+            <div class="nav-panel">
+                <button class="nav-btn primary" onclick="showScreen('city-gameplay')">PLAY</button>
+                <button class="nav-btn" onclick="showScreen('city-gameplay')">CAREER</button>
+                <button class="nav-btn" onclick="showScreen('city-gameplay')">FREE DRIVE</button>
+                <button class="nav-btn" onclick="showScreen('garage')">GARAGE</button>
+                <button class="nav-btn" onclick="showScreen('dealership')">DEALERSHIP</button>
+                <button class="nav-btn" onclick="showScreen('city-gameplay')">DRIVERS</button>
+                <button class="nav-btn" onclick="showScreen('city-gameplay')">MISSIONS</button>
+                <button class="nav-btn" onclick="showScreen('settings')">SETTINGS</button>
+            </div>
+        </div>
+
+        <!-- City Gameplay Screen -->
+        <div id="screen-city-gameplay" class="screen hidden">
+            <div class="game-world">
+                <div class="road-grid"></div>
+                <div class="player-vehicle"></div>
+                <div class="traffic-vehicle matatu"></div>
+                <div class="traffic-vehicle bodaboda"></div>
+                <div class="traffic-vehicle taxi"></div>
+            </div>
+            <!-- HUD -->
+            <div class="hud">
+                <div class="hud-top-left">
+                    <div class="driver-level">L3 PROFESSIONAL</div>
+                    <div class="xp-progress">
+                        <div class="xp-bar-hud"><div class="xp-fill-hud" style="width: 65%"></div></div>
+                    </div>
+                    <div class="mission-label">Parking Test</div>
+                </div>
+                <div class="hud-top-center">
+                    <div class="speedometer">
+                        <div class="speed-needle"></div>
+                        <div class="speed-value">87 km/h</div>
+                    </div>
+                    <div class="rpm-gauge">
+                        <div class="rpm-fill" style="width: 45%"></div>
+                    </div>
+                    <div class="gear-indicator">D3</div>
+                    <div class="health-bar">
+                        <div class="health-fill" style="width: 92%"></div>
+                    </div>
+                </div>
+                <div class="hud-top-right">
+                    <div class="money">KSh 12,340</div>
+                    <div class="mission-timer">02:45</div>
+                    <div class="mini-map">
+                        <div class="player-dot"></div>
+                    </div>
+                    <button class="pause-btn" onclick="showScreen('pause-menu')">⏸</button>
+                </div>
+                <div class="hud-bottom-left">
+                    <div class="steering-wheel">
+                        <div class="wheel-icon">⊙</div>
+                    </div>
+                    <div class="indicators">
+                        <button class="indicator-btn left">◀</button>
+                        <button class="indicator-btn right">▶</button>
+                    </div>
+                </div>
+                <div class="hud-bottom-right">
+                    <button class="pedal-btn accelerator">ACCEL</button>
+                    <button class="pedal-btn brake">BRAKE</button>
+                    <button class="gear-btn">GEAR+</button>
+                    <button class="camera-btn">CAM</button>
+                    <button class="horn-btn">HORN</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Garage Screen -->
+        <div id="screen-garage" class="screen hidden">
+            <div class="garage-bg">
+                <div class="garage-platform"></div>
+                <div class="garage-vehicle">
+                    <div class="vehicle-body"></div>
+                </div>
+                <div class="garage-lighting"></div>
+            </div>
+            <div class="garage-panel">
+                <div class="garage-title">GARAGE</div>
+                <div class="garage-sections">
+                    <button class="garage-section active">MY VEHICLES</button>
+                    <button class="garage-section">CUSTOMIZATION</button>
+                    <button class="garage-section">PERFORMANCE</button>
+                    <button class="garage-section">REPAIRS</button>
+                    <button class="garage-section">VEHICLE DETAILS</button>
+                </div>
+                <div class="vehicle-list">
+                    <div class="vehicle-item selected">
+                        <div class="vehicle-thumb"></div>
+                        <div class="vehicle-name">MAMBA 100</div>
+                        <div class="vehicle-status">Owned</div>
+                    </div>
+                    <div class="vehicle-item">
+                        <div class="vehicle-thumb"></div>
+                        <div class="vehicle-name">MAMBA SEDAN</div>
+                        <div class="vehicle-status">Locked</div>
+                    </div>
+                    <div class="vehicle-item">
+                        <div class="vehicle-thumb"></div>
+                        <div class="vehicle-name">MAMBA SPORT</div>
+                        <div class="vehicle-status">Locked</div>
+                    </div>
+                </div>
+                <div class="garage-controls">
+                    <button class="garage-btn" onclick="showScreen('main-menu')">BACK</button>
+                    <button class="garage-btn primary">INSPECT</button>
+                    <button class="garage-btn">REPAIR</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Menu -->
+        <div id="screen-pause-menu" class="screen hidden">
+            <div class="pause-overlay">
+                <div class="pause-panel">
+                    <div class="pause-title">PAUSED</div>
+                    <button class="pause-btn-large" onclick="showScreen('city-gameplay')">RESUME</button>
+                    <button class="pause-btn-large" onclick="showScreen('city-gameplay')">RESTART MISSION</button>
+                    <button class="pause-btn-large" onclick="showScreen('settings')">SETTINGS</button>
+                    <button class="pause-btn-large" onclick="showScreen('main-menu')">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Screen -->
+        <div id="screen-settings" class="screen hidden">
+            <div class="settings-panel">
+                <div class="settings-title">SETTINGS</div>
+                <div class="settings-row">
+                    <label>Master Volume</label>
+                    <input type="range" min="0" max="100" value="85" class="slider">
+                </div>
+                <div class="settings-row">
+                    <label>Music Volume</label>
+                    <input type="range" min="0" max="100" value="55" class="slider">
+                </div>
+                <div class="settings-row">
+                    <label>SFX Volume</label>
+                    <input type="range" min="0" max="100" value="90" class="slider">
+                </div>
+                <div class="settings-row">
+                    <label>Tilt Steering</label>
+                    <input type="checkbox" class="toggle">
+                </div>
+                <div class="settings-row">
+                    <label>Camera Shake</label>
+                    <input type="checkbox" class="toggle" checked>
+                </div>
+                <div class="settings-row">
+                    <label>Traffic Density</label>
+                    <input type="range" min="0" max="100" value="70" class="slider">
+                </div>
+                <button class="settings-back-btn" onclick="showScreen('main-menu')">BACK</button>
+            </div>
+        </div>
+
+        <!-- Boot Screen -->
+        <div id="screen-boot" class="screen hidden">
+            <div class="boot-bg"></div>
+            <div class="boot-content">
+                <div class="boot-logo">DRIVE KE</div>
+                <div class="boot-subtitle">THE EAST AFRICAN DRIVING EXPERIENCE</div>
+                <div class="boot-progress-bar">
+                    <div class="boot-progress-fill" style="width: 75%"></div>
+                </div>
+                <div class="boot-percent">75%</div>
+                <div class="boot-status">Loading owned vehicles...</div>
+                <div class="boot-readout">DonBabu · L3 PROFESSIONAL · KSh 12,340 · 3 owned · MAMBA 100</div>
+            </div>
+        </div>
+
+        <!-- Screen navigation -->
+        <div class="screen-nav">
+            <button onclick="showScreen('boot')">Boot</button>
+            <button onclick="showScreen('main-menu')">Menu</button>
+            <button onclick="showScreen('city-gameplay')">Game</button>
+            <button onclick="showScreen('garage')">Garage</button>
+            <button onclick="showScreen('pause-menu')">Pause</button>
+            <button onclick="showScreen('settings')">Settings</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

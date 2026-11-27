@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DriveKE" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorPrimary">#FF6B18</item>
+        <item name="colorPrimaryDark">#E5484D</item>
+        <item name="colorAccent">#22C1F2</item>
+        <item name="android:windowBackground">#0B0E11</item>
+        <item name="android:statusBarColor">#0B0E11</item>
+        <item name="android:navigationBarColor">#0B0E11</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>
