@@ -1,0 +1,15 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+*.fsb
+*.meta
+
+# User-specific
+.user
+
+# DRIVE KE specific (optional)
+!Assets/DRIVEKE/StreamingAssets
+!Assets/DRIVEKE/Resources
