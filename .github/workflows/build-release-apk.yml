@@ -31,17 +31,32 @@ jobs:
         with:
           api-level: 33
           build-tools: 34.0.0
-          ndk: false
+
+      - name: Setup Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.5'
 
       - name: Copy visual prototype to assets
         run: |
           mkdir -p android/app/src/main/assets
           cp visual-prototype/* android/app/src/main/assets/ 2>/dev/null || true
+          echo "Assets copied:"
+          ls -la android/app/src/main/assets/
 
       - name: Build Release APK
         working-directory: android
         run: |
-          gradle assembleRelease --no-daemon 2>&1
+          export ANDROID_HOME=$ANDROID_SDK_ROOT
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tail -50
+
+      - name: Find APK
+        if: always()
+        run: |
+          echo "=== Searching for APK files ==="
+          find android -name "*.apk" 2>/dev/null || echo "No APK found"
+          echo "=== Build outputs ==="
+          ls -la android/app/build/outputs/apk/release/ 2>/dev/null || echo "No release directory"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
