@@ -1,0 +1,51 @@
+// Control-flow exercise: for/range, while, loop+stop, next, when chains,
+// block statement. Pure computation; no external units required.
+
+unit app.control_flow;
+
+fn main() -> Void do
+    var total: Int32 := 0;
+
+    // exclusive range 0..9 ; inclusive would be 0..=9
+    for i in 0 .. 9 do
+        total += i;
+    end
+
+    while total > 10 do
+        total -= 3;
+    end
+
+    loop do
+        when total > 100 do
+            stop;
+        end
+        total += 1;
+    end
+
+    for i in 0 .. 4 do
+        when i % 2 == 0 do
+            next;
+        otherwise do
+            total += i;
+        end
+    end
+
+    // three-way when chain: exactly one `end` closes the whole chain
+    when total > 100 do
+        total = 100;
+    otherwise when total > 50 do
+        total = 50;
+    otherwise when total > 20 do
+        total = 20;
+    otherwise do
+        total = 0;
+    end
+
+    // plain scoped block
+    do
+        var snapshot: Int32 := total;
+        when snapshot >= 0 do
+            total = snapshot;
+        end
+    end
+end

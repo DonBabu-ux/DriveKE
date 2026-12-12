@@ -1,0 +1,20 @@
+unit app.main;
+
+bring core.console;
+
+const application: Text := "TideScript";
+var counter: Int32 := 0;
+
+fn greet(name: Text) -> Text do
+    give "Welcome to " + name;
+end
+
+fn main() -> Void do
+    console.print(greet(application));
+
+    when counter < 5 do
+        console.print("Application ready");
+    otherwise do
+        console.print("Check application state");
+    end
+end

@@ -1,0 +1,35 @@
+/// Unit-level visibility (`open`), imports with aliasing, type aliases,
+/// doc comments, and unit-level bindings (annotation mandatory at unit
+/// scope, D2).
+
+unit app.modules;
+
+bring core.console;          // binds `console`
+bring core.console as term;  // alias binding for the same unit
+
+open type Meters = Float64;  // exported type alias
+
+open const VERSION: Text := "0.1.0";       // exported constant
+const BUILD_TAG: Text := "m0.1";           // unit-private constant
+
+open record Reading do
+    var at: Int64;
+    var value: Meters;
+end
+
+/// Converts centimetres to metres.
+open fn to_meters(cm: Float64) -> Meters do
+    give cm / 100.0;
+end
+
+fn helper() -> Text do      // unit-private function
+    give BUILD_TAG;
+end
+
+fn main() -> Void do
+    var r := Reading(at: 0, value: to_meters(182.0));
+    console.print(term.tag(VERSION, helper()));  // hypothetical stdlib call
+    when r.value > 1.5 do
+        r.at = 1;
+    end
+end

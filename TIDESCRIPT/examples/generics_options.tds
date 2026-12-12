@@ -1,0 +1,45 @@
+// Generics, function types, tuples, Option + `?` propagation.
+// NOTE: the grammar admits all of this in M0.1; the typing rules for
+// generics, Option, Result and `?` are specified in M0.2.
+
+unit app.generics;
+
+record Box[T] do
+    var value: T;
+    var label: Text := "unlabeled";
+end
+
+fn swap_pair[T](p: (T, T)) -> (T, T) do
+    give (p.1, p.0);                 // tuple element access
+end
+
+fn apply_twice[T](v: T, f: fn(T) -> T) -> T do
+    give f(f(v));                    // fn-type parameter
+end
+
+fn find_user(id: Int32) -> Option[Text] do
+    when id == 1 do
+        give Option.some("Ada");     // qualified constructor (M0.2 refines)
+    end
+    give none;                       // absent value literal
+end
+
+fn display_name(id: Int32) -> Option[Text] do
+    var name := find_user(id)?;      // `?` propagation (reserved; typing in M0.2)
+    give Option.some("user: " + name);
+end
+
+fn main() -> Void do
+    var b := Box[Int32](value: 7);
+    var swapped := swap_pair[Int32]((1, 2));
+    var doubled := apply_twice[Int32](21, fn(x: Int32) -> Int32 do
+        give x * 2;
+    end);
+
+    var first := swapped.0;
+    var maybe := display_name(1);
+
+    when not (first == 0) and b.value > 0 do
+        b.label = "filled";
+    end
+end

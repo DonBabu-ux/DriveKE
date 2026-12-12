@@ -1,0 +1,9 @@
+// NEGATIVE TEST: comparison operators are non-associative (SYNTAX.md D4).
+// Expected: syntax error.
+unit app.bad_chained_comparison;
+
+fn f(a: Int32, b: Int32, c: Int32) -> Void do
+    when a < b < c do
+        stop;
+    end
+end

@@ -1,0 +1,24 @@
+// Capability declaration block.
+// A security block is a PERMISSION DECLARATION, not an operating-system
+// grant. Grant/verification semantics are specified in M0.4.
+
+unit app.secure_demo;
+
+security application do
+    default deny;
+    allow filesystem.read path "./data/";
+    allow network.connect host "api.example.com" port 443;
+    allow clipboard.write flag true;
+    deny filesystem.write path "/";
+end
+
+fn load_config() -> Text do
+    // Effects required to call sandboxed operations are an M0.4 design item;
+    // this body is syntax-only in M0.1.
+    give "config";
+end
+
+fn main() -> Void do
+    var name: Text := load_config();
+    name += " (loaded)";
+end

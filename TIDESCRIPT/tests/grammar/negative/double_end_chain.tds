@@ -1,0 +1,13 @@
+// NEGATIVE TEST: a when/otherwise chain closes with exactly ONE `end` (D3).
+// Writing `end` after the first branch and resuming with `otherwise` must
+// be rejected. Expected: syntax error.
+unit app.bad_double_end;
+
+fn f(x: Int32) -> Void do
+    when x > 0 do
+        x = 1;
+    end
+    otherwise do
+        x = 2;
+    end
+end

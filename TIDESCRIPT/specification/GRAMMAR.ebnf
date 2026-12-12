@@ -1,0 +1,326 @@
+(* ============================================================================
+   TIDESCRIPT — FORMAL GRAMMAR (M0.1)
+   ============================================================================
+   Status   : APPROVED (design) — milestone M0.1, pending M0.6 consolidated review
+   Version  : 0.1.0-m0.1
+   Date     : 2026-12-12
+
+   Nothing in this file is implemented by a compiler yet. This grammar is the
+   design contract for the future Rust lexer/parser (M1/M2). It has been
+   mechanically cross-checked against every example in /examples by the
+   grammar-validation harness in /tests/grammar (see that directory's README
+   for what that harness is and is not).
+
+   NOTATION
+   --------
+   ISO/IEC 14977 style operators are used:
+       =  definition          ;  terminator          |  alternative
+       ,  concatenation       (* comment *)          [ x ]  optional x
+       { x }  zero or more x  ( x )  grouping        "x"  terminal
+   Additionally, for lexical productions ONLY, character classes are written
+   as:  [abc]  (one of),  [a-z]  (range),  [^abc]  (none of).
+   Special terminals used below:
+       eof          — end of input
+       any_char     — a single Unicode scalar value
+       newline      — U+000A
+
+   LEXICAL RULES (context-free grammar cannot express all of them)
+   --------
+   L1. The longest match wins (maximal munch) except where noted.
+   L2. Keywords (see SYNTAX.md §2) beat identifiers of the same spelling.
+   L3. Underscores in numeric literals must separate two digits
+       (1_000 ok, 1__0 not, _5 is an identifier, 1_ ok? NO — trailing "_"
+       is rejected).
+   L4. A "." followed by a digit inside a numeric context continues a float
+       literal; otherwise "." is the member-access token.
+   L5. Comments and whitespace may appear between any two tokens.
+   L6. Block comments nest.
+   ========================================================================== *)
+
+(* ============================ 1. COMPILATION UNIT ======================== *)
+
+unit_file          = [ shebang ] , { ws_or_comment } , unit_decl ,
+                     { import_decl } , { top_decl } , eof ;
+
+shebang            = "#!" , { any_char - newline } , newline ;
+
+unit_decl          = "unit" , dotted_identifier , ";" ;
+
+dotted_identifier  = identifier , { "." , identifier } ;
+
+import_decl        = "bring" , dotted_identifier , [ "as" , identifier ] , ";" ;
+
+(* ============================ 2. TOP-LEVEL ITEMS ========================= *)
+
+top_decl           = fn_decl | const_decl | var_decl | record_decl |
+                     enum_decl | type_alias | security_decl ;
+
+visibility         = [ "open" ] ;
+
+type_alias         = visibility , "type" , identifier , [ type_params ] ,
+                     "=" , type_expr , ";" ;
+
+const_decl         = visibility , "const" , identifier , ":" , type_expr ,
+                     ":=" , expression , ";" ;
+
+var_decl           = visibility , "var" , identifier , ":" , type_expr ,
+                     ":=" , expression , ";" ;
+
+(* Unit-level bindings MUST be typed: explicit types on API surfaces.
+   Local (function-body) bindings may omit the type and use inference. *)
+
+fn_decl            = visibility , "fn" , identifier , [ type_params ] ,
+                     "(" , [ param_list ] , ")" , [ "->" , type_expr ] ,
+                     fn_body ;
+
+param_list         = param , { "," , param } , [ "," ] ;
+param              = identifier , ":" , type_expr ;
+
+type_params        = "[" , identifier , { "," , identifier } , [ "," ] , "]" ;
+
+fn_body            = "do" , { statement } , "end" ;
+
+(* ============================ 3. RECORDS ================================= *)
+
+record_decl        = visibility , "record" , identifier , [ type_params ] ,
+                     "do" , { record_member } , "end" ;
+
+record_member      = field_decl | method_decl ;
+
+field_decl         = ( "const" | "var" ) , identifier , ":" , type_expr ,
+                     [ ":=" , expression ] , ";" ;
+
+(* A field without ":=" (initializer) MUST be supplied at construction.
+   A field with an initializer may be omitted at construction.
+   Method signatures carry no receiver parameter: the enclosing record's
+   fields are in scope inside the body; the receiver is the call target. *)
+
+method_decl        = "fn" , identifier , [ type_params ] ,
+                     "(" , [ param_list ] , ")" , [ "->" , type_expr ] ,
+                     fn_body ;
+
+(* ============================ 4. ENUMS =================================== *)
+
+enum_decl          = visibility , "enum" , identifier , [ type_params ] ,
+                     "do" , { enum_variant } , { method_decl } , "end" ;
+
+enum_variant       = "case" , identifier , [ "(" , payload_list , ")" ] , ";" ;
+
+(* M0.1 decision: variant payloads use NAMED fields only. Positional
+   payloads are deliberately excluded to keep construction and future
+   pattern matching (M0.2) unambiguous. *)
+
+payload_list       = named_payload , { "," , named_payload } , [ "," ] ;
+named_payload      = identifier , ":" , type_expr ;
+
+(* ============================ 5. SECURITY DECLARATION ==================== *)
+
+security_decl      = "security" , identifier , "do" , { security_clause } ,
+                     "end" ;
+
+security_clause    = default_clause | permission_clause ;
+
+default_clause     = "default" , ( "allow" | "deny" ) , ";" ;
+
+permission_clause  = ( "allow" | "deny" ) , capability_path ,
+                     { capability_param } , ";" ;
+
+capability_path    = identifier , { "." , identifier } ;
+
+capability_param   = identifier , literal ;
+
+(* Parameter values are literals only in M0.1; constant expressions are an
+   M0.4 decision. A security_decl is a PERMISSION DECLARATION, not an
+   operating-system grant (see PROJECT_BRIEF.md §6B). *)
+
+(* ============================ 6. STATEMENTS ============================== *)
+
+statement          = local_var_decl | local_const_decl
+                   | assignment
+                   | expression_statement
+                   | give_statement
+                   | stop_statement
+                   | next_statement
+                   | when_statement
+                   | while_statement
+                   | loop_statement
+                   | for_statement
+                   | block_statement
+                   | unsafe_block ;
+
+local_var_decl     = "var" , identifier , [ ":" , type_expr ] ,
+                     ":=" , expression , ";" ;
+
+local_const_decl   = "const" , identifier , [ ":" , type_expr ] ,
+                     ":=" , expression , ";" ;
+
+(* Fresh bindings use ":=". Assignment to an existing binding uses "=".
+   All declarations require an initializer: TideScript has no
+   uninitialized-state syntax. *)
+
+assignment         = lvalue , assign_op , expression , ";" ;
+
+lvalue             = identifier , { member_or_index } ;
+member_or_index    = "." , ( identifier | int_literal )
+                   | "[" , expression , "]" ;
+
+assign_op          = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+
+(* Parsing note: assignment and expression_statement share a prefix. A
+   parser reads a postfix expression; if the next token is an assign_op and
+   what it read is a syntactically valid lvalue, it commits to assignment.
+   Assignment is a STATEMENT, never an expression: `x = y` has no value. *)
+
+expression_statement = expression , ";" ;
+
+give_statement     = "give" , [ expression ] , ";" ;
+stop_statement     = "stop" , ";" ;
+next_statement     = "next" , ";" ;
+
+block_statement    = "do" , { statement } , "end" ;
+unsafe_block       = "unsafe" , "do" , { statement } , "end" ;
+
+(* unsafe_block syntax is grammar-reserved in M0.1; its semantics are
+   defined in M0.3 (MEMORY_MODEL.md, pending). *)
+
+(* ---- conditional: one "end" closes an entire when/otherwise chain ------ *)
+
+when_statement     = "when" , expression , "do" , { statement } ,
+                     [ "otherwise" , when_clause ] , "end" ;
+
+when_clause        = "do" , { statement }
+                   | "when" , expression , "do" , { statement } ,
+                     [ "otherwise" , when_clause ] ;
+
+while_statement    = "while" , expression , "do" , { statement } , "end" ;
+loop_statement     = "loop" , "do" , { statement } , "end" ;
+for_statement      = "for" , identifier , "in" , expression , "do" ,
+                     { statement } , "end" ;
+
+(* for_statement binds a single identifier in M0.1; destructuring patterns
+   arrive with match in M0.2. *)
+
+(* ============================ 7. EXPRESSIONS ============================= *)
+(* Precedence, LOWEST to HIGHEST. All binary operators are left-associative
+   except comparison/range (non-associative) and assignment (right-
+   associative, statement-only). See SYNTAX.md §6 for the full table.     *)
+
+expression         = or_expr ;
+
+or_expr            = and_expr , { "or" , and_expr } ;
+and_expr           = comparison , { "and" , comparison } ;
+
+comparison         = range_expr , [ compare_op , range_expr ] ;
+compare_op         = "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" ;
+
+range_expr         = bit_or_expr , [ range_op , bit_or_expr ] ;
+range_op           = ".." | "..=" ;
+
+bit_or_expr        = bit_xor_expr , { "|" , bit_xor_expr } ;
+bit_xor_expr       = bit_and_expr , { "^" , bit_and_expr } ;
+bit_and_expr       = shift_expr , { "&" , shift_expr } ;
+shift_expr         = additive , { ( "<<" | ">>" ) , additive } ;
+additive           = multiplicative , { ( "+" | "-" ) , multiplicative } ;
+multiplicative     = unary_expr , { ( "*" | "/" | "%" ) , unary_expr } ;
+
+unary_expr         = ( "-" | "not" ) , unary_expr | cast_expr ;
+
+(* "as" binds TIGHTER than unary operators:  -x as Int64  is -(x as Int64). *)
+cast_expr          = postfix_expr , { "as" , type_expr } ;
+
+postfix_expr       = primary_expr , { postfix_op } ;
+
+postfix_op         = "(" , [ arg_list ] , ")"
+                   | "[" , expression , "]"
+                   | "." , ( identifier | int_literal )
+                   | "?" ;
+
+arg_list           = argument , { "," , argument } , [ "," ] ;
+argument           = [ identifier , ":" ] , expression ;
+
+primary_expr       = identifier | literal | unit_literal | tuple_expr |
+                     paren_expr | fn_literal ;
+
+(* Anonymous function (closure) literal. No name, no type parameters in
+   M0.1; capture semantics are an M0.3 (memory model) decision. *)
+fn_literal         = "fn" , "(" , [ param_list ] , ")" ,
+                     [ "->" , type_expr ] , fn_body ;
+
+unit_literal       = "(" , ")" ;
+paren_expr         = "(" , expression , ")" ;
+tuple_expr         = "(" , expression , "," , expression , { "," , expression } ,
+                     [ "," ] , ")" ;
+
+(* `(e)` groups; `(e,)` is a one-element tuple; `(a, b)` a two-tuple. *)
+(* A "." followed by an integer (postfix_op, member_or_index) is tuple
+   element access:  pair.0  pair.1  — reserved for tuple positions.      *)
+
+literal            = int_literal | float_literal | text_literal |
+                     char_literal | bool_literal | none_literal ;
+
+bool_literal       = "true" | "false" ;
+none_literal       = "none" ;
+
+(* ============================ 8. TYPE EXPRESSIONS ======================== *)
+
+type_expr          = type_atom ;
+type_atom          = type_name | tuple_type | fn_type | paren_type ;
+
+type_name          = identifier , { "." , identifier } , [ type_args ] ;
+type_args          = "[" , type_expr , { "," , type_expr } , [ "," ] , "]" ;
+
+tuple_type         = "(" , type_expr , "," , type_expr , { "," , type_expr } ,
+                     [ "," ] , ")" ;
+paren_type         = "(" , type_expr , ")" ;
+fn_type            = "fn" , "(" , [ type_expr , { "," , type_expr } , [ "," ] ] ,
+                     ")" , [ "->" , type_expr ] ;
+
+(* `(T)` is a parenthesized type; `(T,)` is a one-element tuple type.
+   The unit type is spelled `Void` (a predeclared identifier), never `()`. *)
+
+(* ============================ 9. LEXICAL GRAMMAR ========================= *)
+
+identifier         = ident_start , { ident_continue } ;
+ident_start        = [A-Za-z_] ;
+ident_continue     = [A-Za-z0-9_] ;
+
+(* An identifier token is produced only if its spelling is not a keyword.
+   The keyword registry is normative in SYNTAX.md §2. *)
+
+(* ---- numeric ---- *)
+int_literal        = hex_literal | bin_literal | oct_literal | dec_int ;
+dec_int            = dec_digit , { dec_digit | "_" } ;
+hex_literal        = "0x" , hex_digit , { hex_digit | "_" } ;
+bin_literal        = "0b" , bin_digit , { bin_digit | "_" } ;
+oct_literal        = "0o" , oct_digit , { oct_digit | "_" } ;
+
+dec_digit          = [0-9] ;
+hex_digit          = [0-9a-fA-F] ;
+bin_digit          = [01] ;
+oct_digit          = [0-7] ;
+
+float_literal      = dec_digits , float_tail ;
+float_tail         = "." , dec_digits , [ exponent ]
+                   | exponent ;
+dec_digits         = dec_digit , { dec_digit | "_" } ;
+exponent           = ( "e" | "E" ) , [ "+" | "-" ] , dec_digits ;
+
+(* ---- text and char ---- *)
+text_literal       = '"' , { text_char } , '"' ;
+char_literal       = "'" , ( escape_sequence | [^\n'] ) , "'" ;
+
+text_char          = escape_sequence | [^"\\\n] ;
+escape_sequence    = "\\" , ( "n" | "t" | "r" | "0" | "\\" | '"' | "'" |
+                               unicode_escape ) ;
+unicode_escape     = "u{" , hex_digit , { hex_digit } , "}" ;  (* 1..6 digits *)
+
+(* ---- comments ---- *)
+ws_or_comment      = whitespace | line_comment | doc_comment | block_comment ;
+whitespace         = [ \t\r\n] ;
+line_comment       = "//" , { any_char - newline } ;
+doc_comment        = "///" , { any_char - newline } ;
+block_comment      = "/*" , { block_comment | any_char } , "*/" ;
+
+(* doc_comment attaches to the declaration that follows it; it is otherwise
+   identical to line_comment. *)
+(* ============================ END OF GRAMMAR ============================= *)

@@ -1,0 +1,7 @@
+// NEGATIVE TEST: reserved keywords cannot be used as identifiers
+// (SYNTAX.md §2). Expected: syntax error.
+unit app.bad_reserved;
+
+fn f() -> Void do
+    var match := 1;
+end

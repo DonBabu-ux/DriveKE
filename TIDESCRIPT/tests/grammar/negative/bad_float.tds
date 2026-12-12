@@ -1,0 +1,7 @@
+// NEGATIVE TEST: a float needs digits on both sides of '.' (SYNTAX.md §8.4).
+// Expected: syntax error (trailing '.' cannot attach to the literal).
+unit app.bad_float;
+
+fn f() -> Void do
+    var x := 1.;
+end

@@ -1,0 +1,45 @@
+// Records (fields, defaults, methods, labeled construction) and enums
+// (named payloads, qualified variants).
+
+unit app.shapes;
+
+record Point do
+    var x: Float64;
+    var y: Float64;
+
+    fn squared_distance(other: Point) -> Float64 do
+        var dx := x - other.x;
+        var dy := y - other.y;
+        give dx * dx + dy * dy;
+    end
+end
+
+record Settings do
+    const name: Text;
+    var retries: Int32 := 3;   // may be omitted at construction
+end
+
+enum Shape do
+    case Circle(radius: Float64);
+    case Rectangle(width: Float64, height: Float64);
+    case Nothing;
+end
+
+fn main() -> Void do
+    var origin := Point(x: 0.0, y: 0.0);
+    var target := Point(x: 3.0, y: 4.0);
+
+    var config := Settings(name: "shapes");          // retries defaults to 3
+    var config2 := Settings(name: "shapes", retries: 5);
+
+    var a := origin.squared_distance(target);        // method call
+    var b := origin.x + target.y;                    // field access
+
+    var unit_circle := Shape.Circle(radius: 1.0);    // qualified variant
+    var board := Shape.Rectangle(width: 2.0, height: 3.0);
+    var blank := Shape.Nothing;                      // payload-free variant
+
+    when a >= 0.0 and b >= 0.0 do
+        origin.y = a + b + config.retries as Float64;
+    end
+end

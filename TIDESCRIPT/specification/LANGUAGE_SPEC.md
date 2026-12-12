@@ -1,0 +1,19 @@
+# TideScript — Language Specification Index
+
+This file indexes the specification set and records the status of each document. At M0.6 it becomes the consolidated specification (brief §10, stage M0.6). It intentionally contains no language content of its own — content lives in the documents below.
+
+| Document | Covers | Milestone | Status |
+|---|---|---|---|
+| [`GRAMMAR.ebnf`](GRAMMAR.ebnf) | Formal, normative grammar (lexical + syntactic) | M0.1 | APPROVED (design), harness-verified 13/13 |
+| [`SYNTAX.md`](SYNTAX.md) | Keyword registry, lexical rules, precedence, resolved decisions D1–D19, open questions U1–U11 | M0.1 | APPROVED (design) |
+| `TYPE_SYSTEM.md` | Primitives, inference, generics, checking, conversions, Option/Result, diagnostics | M0.2 | **NOT WRITTEN** |
+| `MEMORY_MODEL.md` | Ownership, borrowing, lifetimes, managed memory, unsafe, destruction | M0.3 | **NOT WRITTEN** |
+| `SECURITY_MODEL.md` | Capability semantics, effect system, secrets, sandboxing, FFI security | M0.4 | **NOT WRITTEN** |
+| `EXECUTION_MODEL.md` | Bytecode, VM behavior, runtime duties, native-backend architecture | M0.5 | **NOT WRITTEN** |
+
+## Ground rules for this specification set
+
+1. `GRAMMAR.ebnf` is normative for syntax; the prose documents defer to it.
+2. Every design statement carries a status label (PROPOSED / APPROVED / RESOLVED-Mx / RESERVED / DEFERRED) per `PROJECT_BRIEF.md` §11.
+3. No document claims IMPLEMENTED or VERIFIED for anything that does not exist as tested code.
+4. Nothing here is implemented yet. The only executed artifact in the repository is the grammar-validation harness in `tests/grammar/` (a design tool, not compiler code).

@@ -1,0 +1,8 @@
+// NEGATIVE TEST: raw newlines are not allowed inside text literals;
+// multiline text is deferred (SYNTAX.md §11 U9). Expected: syntax error.
+unit app.bad_multiline_text;
+
+fn f() -> Text do
+    give "line one
+line two";
+end

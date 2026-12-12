@@ -1,0 +1,9 @@
+// NEGATIVE TEST: assignment is a statement, never an expression (D1), so
+// `=` cannot appear in a condition. Expected: syntax error.
+unit app.bad_assignment_condition;
+
+fn f(x: Int32) -> Void do
+    when x = 1 do
+        stop;
+    end
+end
