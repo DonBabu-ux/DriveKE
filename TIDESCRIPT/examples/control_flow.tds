@@ -48,4 +48,12 @@ fn main() -> Void do
             total = snapshot;
         end
     end
+
+    // D21/D22: `each` iterates a collection; `[...]` is an Array literal
+    var readings: Array[Int32] := [3, 1, 4, 1, 5, 9, 2, 6];
+    var sum: Int32 := 0;
+    each r in readings do
+        sum += r;
+    end
+    readings[0] = sum;
 end

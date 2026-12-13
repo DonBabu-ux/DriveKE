@@ -76,15 +76,16 @@ Empty/planned directories are deliberately not created until their milestone sta
 ## Verify the grammar yourself
 
 ```bash
-python3 tests/grammar/check_grammar.py
+python3 tests/grammar/check_grammar.py                 # prototype regression set
+python3 tests/conformance/syntax/run_conformance.py    # Prompt-2 conformance corpus
 ```
 
-13/13 checks pass as of 2026-12-12 (6 positive examples, 7 negative cases). See [`tests/grammar/README.md`](tests/grammar/README.md) for exactly what this does and does not prove.
+As of 2026-12-13: **13/13** prototype checks and **27/27** conformance checks pass (11 valid programs, 16 rejected invalid programs). Parse-level verification only — see [`tests/grammar/README.md`](tests/grammar/README.md) and [`tests/conformance/syntax/README.md`](tests/conformance/syntax/README.md) for exactly what this does and does not prove.
 
 ## Documents
 
 - [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) — the authoritative brief, preserved verbatim.
-- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D19), open questions (U1–U11).
+- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D24), open questions (U1–U14), error-handling and generics syntax.
 - [`specification/GRAMMAR.ebnf`](specification/GRAMMAR.ebnf) — the normative grammar.
 - [`ROADMAP.md`](ROADMAP.md) — what is done, what is next, what is blocked.
 - [`REPORTS/`](REPORTS/) — per-milestone engineering reports.

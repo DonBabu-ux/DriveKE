@@ -15,8 +15,8 @@ record Point do
 end
 
 record Settings do
-    const name: Text;
-    var retries: Int32 := 3;   // may be omitted at construction
+    name: Text;                // bare field: immutable (D20)
+    var retries: Int32 := 3;   // mutable, may be omitted at construction
 end
 
 enum Shape do

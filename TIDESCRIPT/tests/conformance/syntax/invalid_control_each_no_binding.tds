@@ -1,0 +1,9 @@
+// EXPECT: PARSE FAILURE
+// 'each' binds an identifier: 'each <ident> in <expr> do' (D21).
+unit app.bad_control;
+
+fn f(xs: Array[Int32]) -> Void do
+    each in xs do
+        stop;
+    end
+end

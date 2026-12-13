@@ -1,0 +1,13 @@
+// EXPECT: PARSE FAILURE
+// A when/otherwise chain closes with exactly ONE 'end' (D3); 'otherwise'
+// cannot appear after the chain has been terminated.
+unit app.bad_control;
+
+fn f(x: Int32) -> Void do
+    when x > 0 do
+        x = 1;
+    end
+    otherwise do
+        x = 2;
+    end
+end

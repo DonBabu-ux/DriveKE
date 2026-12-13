@@ -1,0 +1,11 @@
+// EXPECT: PARSE SUCCESS
+// unsafe block: grammar is reserved in M0.1; its SEMANTICS are M0.3
+// (MEMORY_MODEL.md, not yet written). Parse-only at this stage.
+unit app.unsafe_demo;
+
+fn main() -> Void do
+    var raw: Int32 := 0;
+    unsafe do
+        raw = 1;
+    end
+end

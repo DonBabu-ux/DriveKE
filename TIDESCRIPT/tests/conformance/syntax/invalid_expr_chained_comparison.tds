@@ -1,0 +1,10 @@
+// EXPECT: PARSE FAILURE
+// Comparison operators are non-associative (D4): 'a < b < c' has no
+// safe reading and is a syntax error, not a semantic one.
+unit app.bad_expr;
+
+fn f(a: Bool, b: Bool, c: Bool) -> Void do
+    when a == b == c do
+        stop;
+    end
+end

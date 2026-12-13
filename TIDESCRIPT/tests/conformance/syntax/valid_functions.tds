@@ -1,0 +1,25 @@
+// EXPECT: PARSE SUCCESS
+// Functions: typed parameters, return types, generic functions,
+// fn-type parameters, anonymous fn expressions, labeled arguments,
+// 'open' visibility, bare 'give;'.
+unit app.functions;
+
+open fn multiply(a: Int64, b: Int64) -> Int64 do
+    give a * b;
+end
+
+fn map_pair[T, U](p: (T, T), f: fn(T) -> U) -> (U, U) do
+    give (f(p.0), f(p.1));
+end
+
+fn no_value() -> Void do
+    give;
+end
+
+fn main() -> Void do
+    var doubled := multiply(a: 3, b: 4);
+    var mapped := map_pair[Int32, Text]((1, 2), fn(x: Int32) -> Text do
+        give "n";
+    end);
+    no_value();
+end

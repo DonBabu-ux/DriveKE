@@ -1,0 +1,6 @@
+// EXPECT: PARSE SUCCESS
+// Minimal unit: the smallest grammatical program.
+unit app.minimal;
+
+fn main() -> Void do
+end

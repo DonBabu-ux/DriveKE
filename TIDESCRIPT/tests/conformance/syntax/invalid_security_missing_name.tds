@@ -1,0 +1,7 @@
+// EXPECT: PARSE FAILURE
+// 'security' declares a named policy: 'security <ident> do ... end'.
+unit app.bad_security;
+
+security do
+    default deny;
+end

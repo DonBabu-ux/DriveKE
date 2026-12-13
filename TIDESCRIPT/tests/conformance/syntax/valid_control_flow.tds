@@ -1,0 +1,43 @@
+// EXPECT: PARSE SUCCESS
+// Control flow: when/otherwise chains (single end), while, loop + stop,
+// next, for with ranges, each over a collection (D21), plain blocks.
+unit app.control;
+
+fn main() -> Void do
+    var n: Int32 := 0;
+
+    when n == 0 do
+        n = 1;
+    otherwise when n == 1 do
+        n = 2;
+    otherwise do
+        n = 3;
+    end
+
+    while n < 10 do
+        n += 1;
+    end
+
+    loop do
+        when n > 20 do
+            stop;
+        end
+        n += 1;
+    end
+
+    for i in 0 .. 5 do
+        when i % 2 == 0 do
+            next;
+        end
+        n += i;
+    end
+
+    var values: Array[Text] := ["a", "b", "c"];
+    each v in values do
+        n += 1;
+    end
+
+    do
+        var scoped := n;
+    end
+end

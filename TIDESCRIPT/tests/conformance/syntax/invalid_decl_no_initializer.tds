@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// Declarations require an initializer (D1): there is no
+// uninitialized-binding syntax.
+unit app.bad_decl;
+
+fn main() -> Void do
+    var x: Int32;
+end

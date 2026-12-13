@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// Record fields have their own grammar: 'name: Type' — the ':' type
+// annotation is mandatory (§3D).
+unit app.bad_record;
+
+record User do
+    name Text;
+end

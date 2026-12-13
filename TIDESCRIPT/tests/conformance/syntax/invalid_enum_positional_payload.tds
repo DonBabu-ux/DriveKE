@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// Enum variant payloads are NAMED only (D7); positional payloads are
+// deliberately rejected to keep construction and future match unambiguous.
+unit app.bad_enum;
+
+enum Pair do
+    case Two(Int32, Text);
+end

@@ -1,0 +1,15 @@
+// EXPECT: PARSE SUCCESS
+// Security declaration block: default policy, parameterized
+// allow/deny clauses (literal parameter values only, D17).
+unit app.secure;
+
+security application do
+    default deny;
+    allow filesystem.read path "./data/";
+    allow network.connect host "api.example.com" port 443;
+    allow clipboard.write flag true;
+    deny filesystem.write path "/";
+end
+
+fn main() -> Void do
+end

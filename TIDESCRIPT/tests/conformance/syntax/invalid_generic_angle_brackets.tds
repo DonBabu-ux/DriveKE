@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// Type parameters use square brackets [T] (D9); C-style angle brackets
+// are not part of the grammar.
+unit app.bad_generic;
+
+record Box<T> do
+    value: T;
+end

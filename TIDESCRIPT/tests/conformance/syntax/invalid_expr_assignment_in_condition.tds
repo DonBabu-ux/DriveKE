@@ -1,0 +1,10 @@
+// EXPECT: PARSE FAILURE
+// Assignment is a statement, never an expression (D1): '=' cannot
+// appear in a condition.
+unit app.bad_expr;
+
+fn f(x: Int32) -> Void do
+    when x = 1 do
+        stop;
+    end
+end

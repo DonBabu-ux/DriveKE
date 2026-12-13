@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D20: bare record fields are immutable; 'const' is NOT valid inside a
+// record body (use a bare field for immutable, 'var' for mutable).
+unit app.bad_record;
+
+record User do
+    const name: Text;
+end

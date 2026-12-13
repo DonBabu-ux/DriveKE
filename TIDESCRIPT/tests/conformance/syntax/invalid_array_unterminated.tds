@@ -1,0 +1,7 @@
+// EXPECT: PARSE FAILURE
+// Array literals (D22) must be closed: '[' elements ']'.
+unit app.bad_expr;
+
+fn f() -> Void do
+    var xs := [1, 2;
+end

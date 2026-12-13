@@ -1,0 +1,6 @@
+// EXPECT: PARSE FAILURE
+// Function bodies are delimited by do...end; the terminator is missing.
+unit app.bad_fn;
+
+fn f() -> Void do
+    give 1;

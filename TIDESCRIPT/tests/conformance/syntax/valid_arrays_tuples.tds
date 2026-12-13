@@ -1,0 +1,16 @@
+// EXPECT: PARSE SUCCESS
+// Array literals incl. empty (D22), indexing, index assignment,
+// tuple expressions and tuple element access.
+unit app.collections;
+
+fn main() -> Void do
+    var empty: Array[Int32] := [];
+    var nums := [1, 2, 3];
+    var mixed := [1, 2, 3,];
+    var pair := (10, 20);
+    var first := pair.0;
+    var second := pair.1;
+    nums[0] = pair[1];
+    var nested := [[1, 2], [3, 4]];
+    var from_array := nested[1][0];
+end

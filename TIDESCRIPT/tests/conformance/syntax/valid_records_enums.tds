@@ -1,0 +1,34 @@
+// EXPECT: PARSE SUCCESS
+// Records with bare immutable fields and var fields with defaults (D20),
+// methods, enums with named payloads (D7), qualified variants.
+unit app.shapes;
+
+record Point do
+    x: Float64;
+    y: Float64;
+
+    fn squared_distance(other: Point) -> Float64 do
+        var dx := x - other.x;
+        var dy := y - other.y;
+        give dx * dx + dy * dy;
+    end
+end
+
+record Settings do
+    name: Text;
+    var retries: Int32 := 3;
+end
+
+enum Shape do
+    case Circle(radius: Float64);
+    case Rectangle(width: Float64, height: Float64);
+    case Nothing;
+end
+
+fn main() -> Void do
+    var origin := Point(x: 0.0, y: 0.0);
+    var config := Settings(name: "db");
+    var shape := Shape.Circle(radius: 1.0);
+    var blank := Shape.Nothing;
+    var d := origin.squared_distance(Point(x: 3.0, y: 4.0));
+end

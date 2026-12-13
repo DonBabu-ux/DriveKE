@@ -1,0 +1,35 @@
+// EXPECT: PARSE SUCCESS
+// Generic types and functions: [T] parameters (D9), generic records,
+// Option/Result type positions, 'none', qualified 'Option.some',
+// '?' propagation (grammar-reserved; typing is M0.2).
+// NOTE (U3): Option/Result construction forms are finalized in M0.2;
+// this corpus only fixes their SYNTACTIC surface.
+unit app.generics;
+
+record Box[T] do
+    value: T;
+    var label: Text := "unlabeled";
+end
+
+fn pick[T](a: T, b: T) -> T do
+    give a;
+end
+
+fn find(id: Int32) -> Option[Text] do
+    when id == 1 do
+        give Option.some("Ada");
+    end
+    give none;
+end
+
+fn describe(id: Int32) -> Option[Text] do
+    var name := find(id)?;
+    give Option.some("user: " + name);
+end
+
+fn main() -> Void do
+    var box := Box[Int32](value: 7);
+    var chosen := pick[Int32](1, 2);
+    var maybe := describe(1);
+    var flag: Option[Bool] := none;
+end

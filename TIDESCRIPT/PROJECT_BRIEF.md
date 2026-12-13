@@ -480,3 +480,348 @@ Provide:
 **Final instruction:** Continue building TideScript from the exact point where the previous work stopped. This is a naming migration, not permission to redesign or restart the project.
 
 One important thing: Have the agent finish this migration first, then continue M0. That way, the grammar, specifications and future compiler all start using TideScript consistently.
+
+---
+
+### Continuation 2 — 2026-12-13: TIDESCRIPT — M0.1: FORMAL GRAMMAR AND SYNTAX ENGINEERING (verbatim)
+
+The second prompt should move the AI from project setup into actual language engineering.
+
+Prompt 2: TideScript M0.1 — Formal Grammar & Syntax Design.
+
+Give it this after the naming migration is complete.
+
+# TIDESCRIPT — M0.1: FORMAL GRAMMAR AND SYNTAX ENGINEERING
+
+You are now beginning the first serious language-engineering milestone for **TideScript (TDS)**.
+
+Your task is to design the formal grammar and syntax of TideScript so that it can eventually be implemented by a real compiler written in Rust.
+
+Do not merely write examples or describe what the language might look like. Establish precise, consistent, machine-implementable language rules.
+
+## 1. Primary objective
+
+Create a complete first version of TideScript's grammar and syntax specification.
+
+The language must have:
+- Its own recognizable syntax.
+- Consistent naming conventions.
+- Predictable parsing rules.
+- Clear operator precedence.
+- Unambiguous declaration and assignment rules.
+- A grammar that can eventually be implemented using a lexer and parser.
+
+Avoid copying the syntax of existing languages wholesale.
+
+## 2. Preserve the language identity
+
+Use the following conventions as the starting point:
+
+```tds
+unit app.main;
+
+bring core.console;
+
+const application: Text := "TideScript";
+var counter: Int32 := 0;
+
+fn greet(name: Text) -> Text do
+    give "Welcome to " + name;
+end
+
+fn main() -> Void do
+    console.print(greet(application));
+
+    when counter < 5 do
+        console.print("Application ready");
+    otherwise do
+        console.print("Check application state");
+    end
+end
+```
+
+This is the proposed syntax direction. Improve it where necessary, but document and justify every significant change.
+
+## 3. Resolve the core syntax decisions
+
+Explicitly define:
+
+### A. Declarations and assignments
+
+Decide and document the exact distinction between:
+
+```tds
+const name: Text := "James";
+var age: Int32 := 19;
+age = 20;
+```
+
+Determine whether `:=` is exclusively for initialization and `=` for reassignment, or whether another consistent convention is better.
+
+Ensure immutable variables cannot be reassigned.
+
+### B. Functions
+
+Support:
+- Typed parameters.
+- Return types.
+- Generic functions.
+- Optional parameters, if justified.
+- Function overloading, if justified.
+- Visibility modifiers.
+- Function declarations and expressions, if needed.
+
+Example:
+
+```tds
+fn multiply(a: Int64, b: Int64) -> Int64 do
+    give a * b;
+end
+```
+
+### C. Control flow
+
+Define the grammar for:
+
+- `when`
+- `otherwise`
+- `each`
+- `while`, if adopted.
+- `match`, if adopted.
+- `break`
+- `continue`
+- `give`
+
+Example:
+
+```tds
+when user.active do
+    console.print("Active");
+otherwise do
+    console.print("Inactive");
+end
+```
+
+### D. Data structures
+
+Define syntax for:
+
+- Records.
+- Enums.
+- Arrays.
+- Lists.
+- Maps.
+- Tuples.
+- Generic types.
+- Optional values.
+- Result values.
+
+Example:
+
+```tds
+record User do
+    name: Text;
+    age: UInt32;
+    active: Bool;
+end
+```
+
+Make sure record fields and enum variants have their own explicit grammar rules. Do not reuse a generic block grammar that cannot actually parse their contents.
+
+### E. Modules and imports
+
+Define:
+- Module declarations.
+- Import paths.
+- Aliases.
+- Visibility.
+- Circular import behavior.
+- Module naming conventions.
+
+### F. Expressions
+
+Define:
+- Arithmetic.
+- Comparisons.
+- Logical expressions.
+- Function calls.
+- Member access.
+- Indexing.
+- Array literals.
+- Record construction.
+- Generic expressions.
+- Unary operators.
+
+Provide a complete precedence and associativity table.
+
+## 4. Lexical specification
+
+Define the exact rules for:
+
+- Identifiers.
+- Reserved keywords.
+- Numeric literals.
+- String literals.
+- Character literals.
+- Escape sequences.
+- Boolean literals.
+- Comments.
+- Whitespace.
+- Semicolons.
+- Operators.
+- Punctuation.
+
+Specify whether identifiers support Unicode or ASCII only in the initial implementation.
+
+## 5. Formal grammar
+
+Create a complete EBNF grammar in:
+
+`specification/GRAMMAR.ebnf`
+
+It must cover the actual syntax, not just the main examples.
+
+Include separate productions for:
+- Program structure.
+- Declarations.
+- Statements.
+- Expressions.
+- Types.
+- Generic parameters.
+- Functions.
+- Records.
+- Enums.
+- Modules.
+- Imports.
+- Security declarations.
+- Unsafe blocks.
+
+Make the grammar internally consistent and suitable for implementation in Rust.
+
+Avoid ambiguous grammar productions.
+
+Where EBNF cannot express a semantic restriction, document that restriction separately.
+
+## 6. Syntax documentation
+
+Create:
+
+`specification/SYNTAX.md`
+
+Include:
+1. Language overview.
+2. Basic program structure.
+3. Naming conventions.
+4. Variables and constants.
+5. Functions.
+6. Control flow.
+7. Data structures.
+8. Modules and imports.
+9. Expressions and operators.
+10. Comments and literals.
+11. Generics.
+12. Error handling syntax.
+13. Security-related syntax.
+14. Complete examples.
+
+All examples must follow the actual grammar.
+
+## 7. Compiler readiness
+
+Design the grammar with the future Rust compiler in mind.
+
+Recommend:
+- Lexer token categories.
+- Parser architecture.
+- AST node structure.
+- Source location tracking.
+- Syntax error recovery.
+- Diagnostic reporting.
+
+Do not implement a fake parser or claim the grammar has been tested by a compiler when it has not.
+
+If you create a parser prototype, it must genuinely parse TideScript source and have tests.
+
+## 8. Conformance examples
+
+Create a test corpus under:
+
+`tests/conformance/syntax/`
+
+Include:
+- Valid programs.
+- Invalid programs.
+- Invalid declarations.
+- Invalid expressions.
+- Invalid function signatures.
+- Invalid record definitions.
+- Invalid generic syntax.
+- Invalid control-flow structures.
+
+Each test must clearly indicate whether it is expected to parse successfully or fail.
+
+Do not mark tests as passing unless they were actually executed.
+
+## 9. Design review
+
+Before declaring M0.1 complete:
+
+- Check every grammar production.
+- Check all examples against the grammar.
+- Check operator precedence.
+- Check declaration and assignment consistency.
+- Check that record and enum bodies parse correctly.
+- Check that security syntax fits the grammar.
+- Identify unresolved decisions.
+- Explain any deviations from the original syntax proposal.
+
+## 10. Deliverables
+
+Produce:
+
+```text
+specification/
+├── GRAMMAR.ebnf
+└── SYNTAX.md
+
+tests/
+└── conformance/
+    └── syntax/
+```
+
+Update `ROADMAP.md` with the actual M0.1 status.
+
+## 11. Completion report
+
+At the end, report:
+
+1. What grammar was designed.
+2. What syntax decisions were finalized.
+3. What changed and why.
+4. Files created or modified.
+5. Tests created.
+6. Tests actually executed and results.
+7. Remaining unresolved decisions.
+8. Whether M0.1 is complete, partial, or blocked.
+
+Do not proceed to M0.2 until the M0.1 design has been reviewed.
+
+**Engineering principle:** TideScript must be designed as a language that a compiler can genuinely understand, not a collection of attractive-looking code examples. Correctness, consistency and implementability come first.
+
+The sequence is now:
+
+* Master initialization.
+
+* Rename migration to TideScript.
+
+* M0.1 — Grammar and syntax.
+
+* M0.2 — Type system.
+
+* M0.3 — Memory model.
+
+* M0.4 — Security model.
+
+* M0.5 — Execution architecture.
+
+Don't let the AI skip ahead. Each milestone should leave real, reviewable files behind.

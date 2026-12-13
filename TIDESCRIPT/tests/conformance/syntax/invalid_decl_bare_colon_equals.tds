@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// ':=' declares a fresh binding and MUST follow 'var' or 'const' (D1);
+// a bare 'name := value' is not a declaration.
+unit app.bad_decl;
+
+fn main() -> Void do
+    x := 5;
+end

@@ -1,0 +1,6 @@
+// EXPECT: PARSE FAILURE
+// Parameters are typed: 'name: Type' is mandatory (§3B).
+unit app.bad_fn;
+
+fn f(a) -> Void do
+end

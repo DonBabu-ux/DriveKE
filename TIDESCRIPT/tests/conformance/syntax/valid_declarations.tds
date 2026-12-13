@@ -1,0 +1,21 @@
+// EXPECT: PARSE SUCCESS
+// Binding declarations (D1): const/var, optional local annotations,
+// compound assignment, reassignment with '='.
+unit app.declarations;
+
+const limit: Int32 := 100;
+
+fn main() -> Void do
+    var age: Int32 := 19;
+    age = 20;
+    age += 5;
+    age -= 1;
+    age *= 2;
+    age /= 3;
+    age %= 4;
+    var inferred := 42;
+    const fixed := 7;
+    do
+        var shadowed := age;
+    end
+end

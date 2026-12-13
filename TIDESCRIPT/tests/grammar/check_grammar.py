@@ -33,7 +33,7 @@ import sys
 # ---------------------------------------------------------------------------
 ACTIVE_KEYWORDS = {
     "unit", "bring", "const", "var", "fn", "do", "end", "give",
-    "when", "otherwise", "loop", "while", "for", "in", "stop", "next",
+    "when", "otherwise", "loop", "while", "for", "each", "in", "stop", "next",
     "and", "or", "not", "true", "false", "none", "as",
     "record", "enum", "case", "type", "open",
     "security", "default", "allow", "deny", "unsafe",
@@ -505,15 +505,22 @@ class Parser:
         if self.at_op("["):
             self.type_params()
         self.expect_kw("do")
-        while self.at_kw("const") or self.at_kw("var"):
-            self.field_decl()
-        while self.at_kw("fn"):
-            self.method_decl()
+        while True:
+            if self.at_kw("const"):
+                self.err("'const' is not permitted in a record body (D20): "
+                         "a bare field is immutable, prefix 'var' to make "
+                         "it mutable")
+            if self.at_kw("var") or self.kind() == IDENT:
+                self.field_decl()
+            elif self.at_kw("fn"):
+                self.method_decl()
+            else:
+                break
         self.expect_kw("end")
 
     def field_decl(self):
-        if not (self.accept_kw("const") or self.accept_kw("var")):
-            self.err("expected 'const' or 'var' field")
+        # D20: bare field = immutable; optional 'var' prefix = mutable.
+        self.accept_kw("var")
         self.expect_ident("field name")
         self.expect_op(":")
         self.type_expr()
@@ -635,6 +642,14 @@ class Parser:
                 self.statement_seq({"end"})
                 return self.expect_kw("end")
             if w == "for":
+                self.i += 1
+                self.expect_ident("loop variable")
+                self.expect_kw("in")
+                self.expression()
+                self.expect_kw("do")
+                self.statement_seq({"end"})
+                return self.expect_kw("end")
+            if w == "each":
                 self.i += 1
                 self.expect_ident("loop variable")
                 self.expect_kw("in")
@@ -795,6 +810,8 @@ class Parser:
             elif self.at_op("["):
                 self.i += 1
                 self.expression()
+                while self.accept_op(","):
+                    self.expression()
                 self.expect_op("]")
                 e = ("index", e)
             elif self.at_op("."):
@@ -837,9 +854,23 @@ class Parser:
             return ("literal",)
         if t[0] == OP and t[1] == "(":
             return self.paren_or_tuple()
+        if t[0] == OP and t[1] == "[":
+            return self.array_literal()
         if t[0] == KW and t[1] == "fn":
             return self.fn_literal()
         self.err("expected an expression")
+
+    def array_literal(self):
+        # D22: '[' elements ']' — elements may be empty.
+        self.expect_op("[")
+        if not self.at_op("]"):
+            self.expression()
+            while self.accept_op(","):
+                if self.at_op("]"):
+                    break
+                self.expression()
+        self.expect_op("]")
+        return ("array",)
 
     def paren_or_tuple(self):
         self.expect_op("(")

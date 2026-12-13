@@ -1,0 +1,10 @@
+// EXPECT: PARSE FAILURE
+// 'match' is a RESERVED keyword with no M0.1 production (SYNTAX.md §2);
+// pattern matching is specified in M0.2. It cannot be used as a
+// statement or an identifier.
+unit app.bad_match;
+
+fn f(x: Int32) -> Void do
+    match x do
+    end
+end

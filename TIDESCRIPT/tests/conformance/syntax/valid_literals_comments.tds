@@ -1,0 +1,25 @@
+// EXPECT: PARSE SUCCESS
+// Lexical surface: numeric literals (dec/hex/bin/oct/float/underscores),
+// text + char literals with escapes, booleans, none, unit, and all
+// three comment forms incl. nested block comments.
+unit app.literals; // trailing comment
+
+/* block comment
+   /* nested block comment */
+   still inside the outer comment */
+
+const big: Int64 := 1_000_000;
+const mask: Int64 := 0xDEAD_beef;
+const bits: Int64 := 0b1010_1010;
+const perm: Int64 := 0o755;
+const ratio: Float64 := 1_000.5;
+const tiny: Float64 := 1e-9;
+const greeting: Text := "tab\t newline\n quote\" backslash\\ uni\u{1F600}";
+const letter: Char := 'A';
+const newline: Char := '\n';
+const yes: Bool := true;
+const no: Bool := false;
+const missing: Option[Text] := none;
+
+fn main() -> Void do
+end

@@ -14,7 +14,7 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 
 | # | Milestone | Status | Deliverables |
 |---|---|---|---|
-| M0.1 | Grammar & syntax | **COMPLETE (design)** 2026-12-12 | `specification/GRAMMAR.ebnf`, `specification/SYNTAX.md`, keyword registry (33 active + 8 reserved), precedence table, decision log D1–D19, open questions U1–U11, 6 verified examples, 7 negative grammar tests, validation harness 13/13 |
+| M0.1 | Grammar & syntax | **COMPLETE (design)** 2026-12-13 | `specification/GRAMMAR.ebnf` (~90 productions), `specification/SYNTAX.md` (34 active + 8 reserved keywords, precedence table, decisions D1–D24, open questions U1–U14, error-handling + generics + semicolon sections), `specification/COMPILER_READINESS.md` (lexer/parser/AST/recovery/diagnostics recommendations), 6 verified examples, conformance corpus **27/27** (11 valid + 16 invalid), prototype regression set **13/13** |
 | M0.2 | Type system | NOT STARTED | `specification/TYPE_SYSTEM.md`: primitive types, inference rules, generics, type checking, conversions, Option/Result, diagnostics taxonomy |
 | M0.3 | Memory model | NOT STARTED | `specification/MEMORY_MODEL.md`: ownership, borrowing, lifetimes, managed memory + GC strategy, arenas, `unsafe`, destruction (`defer`), managed↔owned interaction |
 | M0.4 | Security model | NOT STARTED | `specification/SECURITY_MODEL.md`: capability grant/delegate/verify/revoke semantics, effect system, secret handling, sandbox boundaries, FFI security |
@@ -24,9 +24,10 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 ### M0.1 completion notes
 
 - The approved brief sample (`hello.tds`) parses unmodified except for the language-name string required by the rename.
-- Grammar verified mechanically: `python3 tests/grammar/check_grammar.py` → 13/13 (harness details in `tests/grammar/README.md`).
-- During verification the harness caught examples violating decision D1 (`:=` used for reassignment); the examples and `SYNTAX.md` §7.1 were corrected.
-- Nothing is IMPLEMENTED. The harness is a design-verification tool, not compiler code.
+- Grammar verified mechanically: `tests/grammar/check_grammar.py` → **13/13** and the Prompt-2 conformance corpus `tests/conformance/syntax/run_conformance.py` → **27/27** (both executed 2026-12-13; parse-level verification only).
+- Consolidation changes per Continuation 2, all documented in `SYNTAX.md` §10: bare immutable record fields (D20), `each` collection iteration (D21), array literals (D22), comma-separated index/type-application suffix, explicit no-overloading/no-optional-params rejections (D23/D24); `COMPILER_READINESS.md` added.
+- During verification the suites caught and drove fixes for: examples violating D1, a missing index-suffix production, and corpus defects. See `REPORTS/M0.1-COMPLETION-REPORT.md`.
+- Nothing is IMPLEMENTED. The prototype suites are design-verification tools, not compiler code.
 
 ---
 

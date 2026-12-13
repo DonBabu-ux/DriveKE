@@ -87,7 +87,10 @@ record_decl        = visibility , "record" , identifier , [ type_params ] ,
 
 record_member      = field_decl | method_decl ;
 
-field_decl         = ( "const" | "var" ) , identifier , ":" , type_expr ,
+(* D20: a bare field is IMMUTABLE; the "var" prefix makes it mutable.
+   "const" is NOT permitted inside a record body (immutability is the
+   default there; "const" remains the unit-level immutable binding). *)
+field_decl         = [ "var" ] , identifier , ":" , type_expr ,
                      [ ":=" , expression ] , ";" ;
 
 (* A field without ":=" (initializer) MUST be supplied at construction.
@@ -145,6 +148,7 @@ statement          = local_var_decl | local_const_decl
                    | while_statement
                    | loop_statement
                    | for_statement
+                   | each_statement
                    | block_statement
                    | unsafe_block ;
 
@@ -162,7 +166,7 @@ assignment         = lvalue , assign_op , expression , ";" ;
 
 lvalue             = identifier , { member_or_index } ;
 member_or_index    = "." , ( identifier | int_literal )
-                   | "[" , expression , "]" ;
+                   | index_suffix ;
 
 assign_op          = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
 
@@ -197,8 +201,13 @@ loop_statement     = "loop" , "do" , { statement } , "end" ;
 for_statement      = "for" , identifier , "in" , expression , "do" ,
                      { statement } , "end" ;
 
-(* for_statement binds a single identifier in M0.1; destructuring patterns
-   arrive with match in M0.2. *)
+each_statement     = "each" , identifier , "in" , expression , "do" ,
+                     { statement } , "end" ;
+
+(* Deliberate split (D21): `for` iterates numeric ranges; `each` iterates
+   the elements of a collection (Array, List, Map, Set, Text).
+   Both bind a single identifier in M0.1; destructuring patterns arrive
+   with match in M0.2. *)
 
 (* ============================ 7. EXPRESSIONS ============================= *)
 (* Precedence, LOWEST to HIGHEST. All binary operators are left-associative
@@ -231,15 +240,27 @@ cast_expr          = postfix_expr , { "as" , type_expr } ;
 postfix_expr       = primary_expr , { postfix_op } ;
 
 postfix_op         = "(" , [ arg_list ] , ")"
-                   | "[" , expression , "]"
+                   | index_suffix
                    | "." , ( identifier | int_literal )
                    | "?" ;
+
+(* Index suffix accepts comma-separated arguments. In M0.1 this makes
+   both `a[i, j]` (multi-index) and `f[T, U](...)` (explicit generic
+   type application) grammatical; distinguishing them is a typing
+   decision deferred to M0.2. *)
+index_suffix       = "[" , expression , { "," , expression } , "]" ;
 
 arg_list           = argument , { "," , argument } , [ "," ] ;
 argument           = [ identifier , ":" ] , expression ;
 
 primary_expr       = identifier | literal | unit_literal | tuple_expr |
-                     paren_expr | fn_literal ;
+                     paren_expr | array_literal | fn_literal ;
+
+(* D22: `[...]` is the Array literal. `[]` is the empty array.
+   List/Map/Set literal syntax is deferred to M0.2 (U13); in M0.1 those
+   types are constructed via stdlib calls. *)
+array_literal      = "[" , [ expression , { "," , expression } , [ "," ] ] ,
+                     "]" ;
 
 (* Anonymous function (closure) literal. No name, no type parameters in
    M0.1; capture semantics are an M0.3 (memory model) decision. *)

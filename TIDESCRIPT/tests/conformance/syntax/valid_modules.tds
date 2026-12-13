@@ -1,0 +1,34 @@
+// EXPECT: PARSE SUCCESS
+// Modules and imports: unit declaration, bring with and without alias,
+// 'open' visibility, type aliases, doc comments (§3, §5.3).
+unit app.modules;
+
+bring core.console;
+bring core.console as term;
+
+open type Meters = Float64;
+
+open const VERSION: Text := "0.1.0";
+const BUILD_TAG: Text := "m0.1";
+
+open record Reading do
+    at: Int64;
+    var value: Meters;
+end
+
+/// Converts centimetres to metres.
+open fn to_meters(cm: Float64) -> Meters do
+    give cm / 100.0;
+end
+
+fn helper() -> Text do
+    give BUILD_TAG;
+end
+
+fn main() -> Void do
+    var r := Reading(at: 0, value: to_meters(182.0));
+    var tag := helper();
+    when r.value > 1.5 do
+        r.at = 1;
+    end
+end

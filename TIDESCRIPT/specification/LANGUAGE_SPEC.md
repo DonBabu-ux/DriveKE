@@ -4,8 +4,9 @@ This file indexes the specification set and records the status of each document.
 
 | Document | Covers | Milestone | Status |
 |---|---|---|---|
-| [`GRAMMAR.ebnf`](GRAMMAR.ebnf) | Formal, normative grammar (lexical + syntactic) | M0.1 | APPROVED (design), harness-verified 13/13 |
-| [`SYNTAX.md`](SYNTAX.md) | Keyword registry, lexical rules, precedence, resolved decisions D1–D19, open questions U1–U11 | M0.1 | APPROVED (design) |
+| [`GRAMMAR.ebnf`](GRAMMAR.ebnf) | Formal, normative grammar (lexical + syntactic) | M0.1 | APPROVED (design), verified 13/13 + 27/27 |
+| [`SYNTAX.md`](SYNTAX.md) | Keyword registry, lexical rules, precedence, resolved decisions D1–D24, open questions U1–U14, generics + error-handling syntax | M0.1 | APPROVED (design) |
+| [`COMPILER_READINESS.md`](COMPILER_READINESS.md) | Lexer categories, parser architecture, AST sketch, spans, error recovery, diagnostics (recommendations) | M0.1 | RECOMMENDATION (not implemented) |
 | `TYPE_SYSTEM.md` | Primitives, inference, generics, checking, conversions, Option/Result, diagnostics | M0.2 | **NOT WRITTEN** |
 | `MEMORY_MODEL.md` | Ownership, borrowing, lifetimes, managed memory, unsafe, destruction | M0.3 | **NOT WRITTEN** |
 | `SECURITY_MODEL.md` | Capability semantics, effect system, secrets, sandboxing, FFI security | M0.4 | **NOT WRITTEN** |

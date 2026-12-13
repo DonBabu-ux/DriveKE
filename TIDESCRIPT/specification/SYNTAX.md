@@ -46,7 +46,7 @@ unit  bring  const  var  fn  do  end  give  when  otherwise
 
 | Keyword | Role |
 |---|---|
-| `loop` `while` `for` `in` | iteration (`in` doubles as the membership operator in expressions) |
+| `loop` `while` `for` `each` `in` | iteration — `for` ranges, `each` collections (D21); `in` doubles as the membership operator in expressions |
 | `stop` `next` | leave loop early / advance to next iteration |
 | `and` `or` `not` | logical operators (word-form only) |
 | `true` `false` `none` | boolean literals; `none` is the absent-value literal (§9.4) |
@@ -68,7 +68,7 @@ unit  bring  const  var  fn  do  end  give  when  otherwise
 | `self` | explicit receiver, should one ever be required | M0.2/M0.3 |
 | `capability` `effect` | first-class capabilities and the effect system | M0.4 |
 
-Count: **33 active keywords, 8 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§9.6). This keeps the keyword registry small and stable.
+Count: **34 active keywords, 8 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§8.6). This keeps the keyword registry small and stable.
 
 ---
 
@@ -86,6 +86,7 @@ bring app.helpers as help;  // alias binding (RESOLVED-M0.1)
 - `bring` imports **units** (modules). It binds the **last segment** of the dotted path (or the alias) to that unit; members are then accessed by qualification: `console.print(…)`, `help.utility_fn(…)`.
 - Unit names and path segments are `lower_snake_case` (§10). The file location must correspond to the unit path (a dotted path maps to directories); the compiler enforces this from M1 onward.
 - Item-level selective imports (`bring core.console.print;`) are **PROPOSED**, not in the grammar. M0.1 imports units only; qualified access suffices.
+- **Circular imports:** the grammar places no restriction on which units may `bring` which, so import cycles are grammatical. Policy (RESOLVED-M0.1 as a recommendation, to be confirmed with M0.2 name resolution): cycles are *permitted* and resolved by the compiler as a fixed-point over declarations, like Rust's crate-internal module graph; a cycle that is genuinely unresolvable (e.g., a constant whose value depends on itself) is a semantic error reported honestly, not silently broken. This is a semantic-level rule the EBNF cannot express.
 - Re-exports are **DEFERRED** (M0.2 module semantics).
 
 **RESOLVED-M0.1 — visibility:** every top-level item may be prefixed with `open`. Without `open`, an item is visible only inside its own unit. Cross-unit access requires `open` on the item. Member-level visibility inside records/enums follows the type's own visibility (no per-field modifiers in M0.1). Alternatives considered: Rust-style `pub` (rejected: too Rust-identical), `export` (rejected: collides conceptually with the import side, which `bring` already covers). `open` was chosen to fit the short-English-word vocabulary.
@@ -122,6 +123,7 @@ var counter: Int32 := 0;               // mutable binding
 - Local declarations inside function bodies may omit the type annotation: `var total := 0;` — inferred (rules in M0.2).
 - **Unit-level declarations MUST be annotated:** `var counter: Int32 := 0;` — the type is part of the unit's interface. Rationale: local inference keeps code light; the public surface stays explicit and reviewable. (Inference at unit scope may be revisited at M0.2 with concrete inference rules; changing it then would be a visible, documented decision.)
 - Compound assignment operators `+= -= *= /= %=` exist as sugar for `x = x <op> y` and are **statements**.
+- **Immutability is enforced semantically, not syntactically.** The grammar admits `application = "other";` as a statement (an lvalue assignment); whether the target is a `const` binding, a bare record field, or a `var` is symbol information, so the *type checker* (M0.2 rules, M3 implementation) rejects it with a diagnostic. The grammar cannot express this restriction — it is documented here per the EBNF's "semantic restrictions" note. No such assignment will ever be silently accepted; until the checker exists, no claim of enforcement is made.
 
 ### 5.2 Functions
 
@@ -155,12 +157,12 @@ record Point do                   // RESOLVED-M0.1 syntax, APPROVED concept
 end
 ```
 
-- Fields require a type annotation. A field **without** an initializer must be supplied at construction; a field **with** an initializer (default) may be omitted:
+- **Field grammar (D20, revised in M0.1 consolidation):** fields have their own production, not a reused block grammar. A **bare** field is immutable; the `var` prefix makes it mutable; `const` is **not valid inside a record body** (immutability is the default there — `const` remains the unit-level immutable binding). Rationale: inside a type body the only question is mutability, so the keyword disappears unless needed; this matches the consolidated M0.1 direction (`record User do name: Text; … end`). Fields require a type annotation. A field without an initializer must be supplied at construction; a field with an initializer (default) may be omitted:
 
   ```tds
   record Settings do
-      const name: Text;
-      var retries: Int32 := 3;
+      name: Text;                // bare: immutable, required at construction
+      var retries: Int32 := 3;   // mutable, may be omitted at construction
   end
 
   var s := Settings(name: "db");          // retries defaults to 3
@@ -224,9 +226,12 @@ Consequences worth stating explicitly:
 |---|---|
 | `(e)` | parenthesized expression |
 | `(a, b)` | 2-tuple expression; `(a,)` is a 1-tuple |
+| `[a, b, c]` | Array literal (D22); `[]` is the empty array; trailing comma allowed |
 | `()` | the unit literal — the **value** of type `Void` |
 | `(A, B)` in type position | tuple type; `(T,)` is a 1-tuple type; `()` is **not** a type — the unit type is spelled `Void` |
 | `t.0` `t.1` … | tuple element access (`.` + integer is reserved for tuple positions; `a.b` remains member access) |
+| `a[i]` / `a[i, j]` | indexing; comma-separated index arguments also admit explicit generic type application `f[T, U](…)` — the index-vs-type-application split is an M0.2 typing decision |
+| `List`/`Map`/`Set` literals | **none in M0.1** — type syntax exists (`List[T]`, `Map[K, V]`, `Set[T]`); literal syntax is U13, deferred to M0.2 |
 
 ### 6.3 Conversion
 
@@ -259,11 +264,16 @@ An anonymous function is an expression: `fn(x: Int32) -> Int32 do give x * 2; en
 | conditional | `when … do … [otherwise …] end` | APPROVED; chain rule below |
 | pre-test loop | `while e do … end` | RESOLVED-M0.1 |
 | forever loop | `loop do … end` | RESOLVED-M0.1 |
-| iteration | `for ident in e do … end` | RESOLVED-M0.1 |
+| iteration (ranges) | `for ident in e do … end` | RESOLVED-M0.1 |
+| iteration (collections) | `each ident in e do … end` | RESOLVED-M0.1 (D21, Prompt-2 consolidation) |
 | block | `do … end` | RESOLVED-M0.1 (plain scoped block) |
 | unsafe | `unsafe do … end` | RESERVED-M0.1 (semantics M0.3) |
 
 **Assignment is not an expression.** `x = y` is a statement with no value. This makes `when x = y do` (accidental assignment in a condition) a *syntax* error instead of a bug class. The cost is that idioms like `while (line = read()) …` cannot be written; TideScript accepts that trade.
+
+**Loop-leaving vocabulary.** What C-family languages call `break`/`continue` are `stop`/`next` in TideScript. There are no `break`/`continue` keywords; the mapping is exactly: `stop` = break, `next` = continue, `give` = return. This preserves the short-English-word identity (`give`/`stop`/`next` sit alongside `when`/`otherwise`/`bring`).
+
+**Iteration split (D21).** `for i in 0 .. 9` iterates numeric ranges; `each item in collection` iterates the elements of a collection (`Array`, `List`, `Map`, `Set`, `Text`). Both bind a single identifier in M0.1 — destructuring patterns arrive with `match` (M0.2).
 
 ### 7.1 The `when` chain rule (important)
 
@@ -329,7 +339,11 @@ There are **no type suffixes** (`42i64` does not exist). Literal typing (default
 
 `Void` `Bool` `Text` `Char` `Int8`…`Int64` `UInt8`…`UInt64` `Float32` `Float64` `Dynamic` `Option` `Result` `Array` `List` `Map` `Set` — resolved by the type checker from an implicit prelude (no `bring` needed, matching the approved sample which uses `Text`/`Int32` bare). Whether user code may shadow these is an **M0.2** namespace decision. `Tuple` from the brief's type list is realized as the `(A, B)` type syntax rather than a name.
 
-### 8.7 Security declaration syntax
+### 8.7 Semicolons
+
+See §15 for the normative semicolon and punctuation rules: `;` is required after every simple statement and item; block forms end with `end`.
+
+### 8.8 Security declaration syntax
 
 **APPROVED** (from the brief):
 
@@ -353,19 +367,23 @@ All example files in [`/examples`](../examples) parse under `GRAMMAR.ebnf`:
 | File | Exercisess |
 |---|---|
 | `hello.tds` | the **verbatim approved sample** from the brief — proves no syntax drift |
-| `control_flow.tds` | `for`+range, `while`, `loop`/`stop`, `next`, `when` chains (single `end`), block statement |
-| `records_enums.tds` | records with fields/defaults/methods, labeled construction, enums with named payloads, qualified variants |
+| `control_flow.tds` | `for`+range, `each` (D21), array literal (D22), `while`, `loop`/`stop`, `next`, `when` chains (single `end`), block statement |
+| `records_enums.tds` | bare immutable fields + `var` fields with defaults (D20), methods, labeled construction, enums with named payloads, qualified variants |
 | `generics_options.tds` | generic record + generic functions, `fn` types, tuples, `?` propagation, `none`, `Option.some` |
 | `security.tds` | `security` block, `default deny`, parameterized `allow`/`deny` |
 | `modules.tds` | `bring` with alias, `open` visibility, type alias, doc comments, top-level `open const` |
 
-Verification is mechanical, not rhetorical: [`/tests/grammar`](../tests/grammar) contains a throwaway validation harness (a hand-written tokenizer + recursive-descent parser mirroring `GRAMMAR.ebnf`, written in Python) plus negative cases that **must fail** (missing `end`, chained comparison, reserved-keyword misuse, malformed float). Run:
+Verification is mechanical, not rhetorical. Two suites execute against a hand-written tokenizer + recursive-descent parser mirroring `GRAMMAR.ebnf` (written in Python — a throwaway tool, **not** the compiler):
 
 ```
-python3 tests/grammar/check_grammar.py
+python3 tests/grammar/check_grammar.py                    # 13/13 pass (2026-12-13)
+python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-13)
 ```
 
-**What this harness is:** a grammar validation tool for the specification documents, used until the real Rust lexer/parser exists. **What it is not:** the TideScript compiler, a type checker, or any form of execution. No program is run, no output produced, no semantics tested. It will be deleted or archived when M1/M2 supersede it.
+- `tests/grammar/` — the parser prototype plus its own positive/negative regression set.
+- `tests/conformance/syntax/` — the Prompt-2 conformance corpus: 11 valid programs, 16 invalid programs covering declarations, expressions, function signatures, records, enums, generics, control flow, security, and reserved-keyword misuse.
+
+**What these suites are:** grammar validation for the specification documents, used until the real Rust lexer/parser exists. **What they are not:** the TideScript compiler, a type checker, or any form of execution. No program is run, no output produced, no semantics tested. They will be archived when M1/M2 supersede them.
 
 ---
 
@@ -392,6 +410,11 @@ python3 tests/grammar/check_grammar.py
 | D17 | Security parameter values are literals | constant-expression policy lands with M0.4 | RESOLVED-M0.1 |
 | D18 | Trailing commas allowed in every list | pragmatic diffs | RESOLVED-M0.1 |
 | D19 | Anonymous `fn` expressions allowed (no name, no type params in M0.1) | higher-order functions need literals; capture semantics deferred to M0.3 | RESOLVED-M0.1 |
+| D20 | Record fields: **bare field = immutable**, `var` prefix = mutable; `const` invalid in record bodies | Prompt-2 consolidation; inside a type body mutability is the only question — the keyword disappears unless needed | RESOLVED-M0.1 |
+| D21 | `each item in collection` for collection iteration; `for i in range` for numeric ranges | Prompt-2 names `each` explicitly; the split reads naturally and keeps range arithmetic out of collection iteration | RESOLVED-M0.1 |
+| D22 | Array literal `[a, b, c]`, `[]` empty; List/Map/Set literals deferred (U13) | arrays need literal syntax for ergonomics; Map/Set literal shapes interact with M0.2 collection semantics | RESOLVED-M0.1 |
+| D23 | **No function overloading** in M0.1 | overloading + inference = complex call resolution; distinct names, generics, and future `trait`s (M0.2) cover the need; revisit at M0.2 | RESOLVED-M0.1 (rejection) |
+| D24 | **No optional parameters** in M0.1 | record-field defaults cover constructor defaults; optional params complicate call sites; can be added later as a superset without breaking code | RESOLVED-M0.1 (rejection) |
 
 ---
 
@@ -424,3 +447,31 @@ Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist
 - Capability granting/verification, effect system, sandboxing, FFI security → **M0.4** (`SECURITY_MODEL.md`, not yet written).
 - Bytecode, VM behavior, native backend → **M0.5** (`EXECUTION_MODEL.md`, not yet written).
 - Any running compiler, any executed program, any editor feature → **M1+**, gated on M0.6 review approval.
+
+---
+
+## 13. Generics (M0.1 syntax surface)
+
+- Declaration: `record Box[T] do … end`, `enum Option[T] do … end`, `fn pick[T, U](a: T, b: U) -> T do … end` — type parameters are square-bracketed, comma-separated identifiers (D9). Angle brackets are not part of the language (enforced by `invalid_generic_angle_brackets.tds`).
+- Application: type positions take `type_args` — `Box[Int32]`, `Map[Text, List[Int32]]`, `Result[Bool, Text]`. Expression positions admit the same shape via index suffix: `Box[Int32](value: 7)`, `map_pair[Int32, Text](…)`. Grammar alone cannot distinguish `a[i, j]` (multi-index) from `f[T, U]` (type application); the split is an M0.2 typing decision.
+- Bounds/constraints (`where` clauses, trait bounds): **not in M0.1** — they depend on `trait` (reserved, M0.2). Listed as future grammar surface; no tokens reserved beyond `trait`/`impl` themselves.
+- Variance, phantom parameters, defaults for type parameters: **deferred to M0.2/M0.6**.
+
+## 14. Error-handling syntax (M0.1 surface)
+
+TideScript has no exceptions and no `try`/`catch`/`throw` in M0.1. The error-handling surface is value-based, per the brief's Option/Result requirements:
+
+- `Option[T]` — presence/absence. Absent value: the `none` literal keyword (D13). Present value: `Option.some(x)` (qualified constructor; form revisited at M0.2, U3).
+- `Result[T, E]` — success/failure with an error payload; type position only in M0.1 (construction forms are an M0.2 decision, U3).
+- `expr?` — postfix propagation operator, grammar-reserved now so M0.2 cannot reshape postfix syntax. Its exact behavior on `none`/error (return, halt, convert) is an **M0.2** semantic decision.
+- `match` on enum/Option/Result variants — **reserved keyword, no M0.1 production** (enforced by `invalid_match_reserved.tds`); specified in M0.2 together with patterns.
+- No panics/aborts exist in the grammar. If M0.3/M0.5 need an unrecoverable-halt construct, it will be a new, explicitly documented decision — none is reserved today.
+
+Where EBNF cannot express the restrictions: `?` is only meaningful on `Option`/`Result`-typed expressions; `none`'s type is polymorphic; both are typing rules (M0.2), not grammar rules.
+
+## 15. Semicolons and punctuation (lexical summary)
+
+- `;` terminates: unit, bring, const/var (all scopes), type alias, enum variant, field, and every simple statement. It is **required** — no optional-semicolons rule exists.
+- Block forms (`fn`, `record`, `enum`, `security`, `do`, `when`/`otherwise`, `while`, `loop`, `for`, `each`, `unsafe`) are closed by `end` and take **no** terminating `;`.
+- Punctuation inventory: `; , . ( ) [ ] : := = ->` plus operators (§6.1). Every symbol has exactly one lexical meaning; maximal munch resolves multi-character tokens (`:=`, `..=`, `->`, …).
+- Whitespace and comments are token separators only — never significant beyond that; there is no indentation sensitivity.
