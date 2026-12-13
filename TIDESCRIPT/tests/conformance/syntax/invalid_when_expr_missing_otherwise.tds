@@ -1,0 +1,9 @@
+// EXPECT: PARSE FAILURE
+// D31: a when-EXPRESSION requires an `otherwise` branch (totality);
+// without it this parses as a when-STATEMENT whose branch `1` is not a
+// statement list, so it is rejected.
+unit app.bad_when_expr;
+
+fn main() -> Void do
+    var m: Int32 := when 1 < 2 do 1 end;
+end

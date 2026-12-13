@@ -1,0 +1,20 @@
+// EXPECT: PARSE SUCCESS
+// D31: `when` as a conditional expression — `otherwise` mandatory,
+// single-`end` chains, usable wherever an expression is expected.
+unit app.when_expr;
+
+fn classify(n: Int32) -> Text do
+    give when n > 0 do
+        "positive"
+    otherwise when n < 0 do
+        "negative"
+    otherwise do
+        "zero"
+    end;
+end
+
+fn main() -> Void do
+    var label := classify(5);
+    var scaled := 10 * when label == "positive" do 2 otherwise do 1 end;
+    var flag: Bool := when scaled > 10 do true otherwise do false end;
+end

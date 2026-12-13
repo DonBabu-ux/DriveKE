@@ -254,7 +254,20 @@ arg_list           = argument , { "," , argument } , [ "," ] ;
 argument           = [ identifier , ":" ] , expression ;
 
 primary_expr       = identifier | literal | unit_literal | tuple_expr |
-                     paren_expr | array_literal | fn_literal ;
+                     paren_expr | array_literal | fn_literal | when_expr ;
+
+(* D31 (M0.2): `when` doubles as a conditional EXPRESSION. In expression
+   position the `otherwise` branch is MANDATORY (totality), branches are
+   single expressions, and the single-`end` chain rule (D3) applies.
+   Statement position still parses as when_statement (D1 analysis: the
+   two positions are disjoint, so no ambiguity arises). Typing rules:
+   TYPE_SYSTEM.md §5.8. *)
+when_expr          = "when" , expression , "do" , expression ,
+                     "otherwise" , when_expr_tail , "end" ;
+
+when_expr_tail     = "do" , expression
+                   | "when" , expression , "do" , expression ,
+                     [ "otherwise" , when_expr_tail ] ;
 
 (* D22: `[...]` is the Array literal. `[]` is the empty array.
    List/Map/Set literal syntax is deferred to M0.2 (U13); in M0.1 those

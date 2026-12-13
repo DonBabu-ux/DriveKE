@@ -6,7 +6,7 @@
 python3 tests/conformance/syntax/run_conformance.py     # from TIDESCRIPT/
 ```
 
-Latest actual result (2026-12-13): **27/27 pass** (11 valid, 16 invalid).
+Latest actual result (2026-12-13): **30/30 pass** (13 valid, 17 invalid).
 
 ## What this corpus is
 
@@ -25,13 +25,13 @@ PASS = the token stream was accepted/rejected exactly as the grammar requires. I
 
 | Required category | Cases |
 |---|---|
-| Valid programs | `valid_minimal_program`, `valid_declarations`, `valid_functions`, `valid_control_flow`, `valid_records_enums`, `valid_arrays_tuples`, `valid_generics`, `valid_security`, `valid_modules`, `valid_unsafe_block`, `valid_literals_comments` |
+| Valid programs | `valid_minimal_program`, `valid_declarations`, `valid_functions`, `valid_control_flow`, `valid_records_enums`, `valid_arrays_tuples`, `valid_generics`, `valid_security`, `valid_modules`, `valid_unsafe_block`, `valid_literals_comments`, `valid_when_expression` (D31, M0.2), `valid_option_result_constructors` (D29, M0.2) |
 | Invalid declarations | `invalid_decl_no_initializer`, `invalid_decl_bare_colon_equals` |
 | Invalid expressions | `invalid_expr_chained_comparison`, `invalid_expr_assignment_in_condition`, `invalid_array_unterminated` |
 | Invalid function signatures | `invalid_func_param_missing_type`, `invalid_func_missing_end` |
 | Invalid record definitions | `invalid_record_missing_colon`, `invalid_record_const_field` |
 | Invalid generic syntax | `invalid_generic_angle_brackets` |
-| Invalid control-flow structures | `invalid_control_dangling_otherwise`, `invalid_control_each_no_binding` |
+| Invalid control-flow structures | `invalid_control_dangling_otherwise`, `invalid_control_each_no_binding`, `invalid_when_expr_missing_otherwise` (D31) |
 | Other invalid programs | `invalid_enum_positional_payload`, `invalid_stmt_missing_semicolon`, `invalid_security_missing_name`, `invalid_match_reserved` |
 
 ## Related suites

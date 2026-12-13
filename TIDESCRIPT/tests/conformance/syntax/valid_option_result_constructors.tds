@@ -1,0 +1,33 @@
+// EXPECT: PARSE SUCCESS
+// D29: Option/Result constructor surface — `none` keyword, bare
+// `some`/`ok`/`err` constructors, qualified variant forms, `?`
+// propagation. Typing rules live in TYPE_SYSTEM.md §7 (M3 enforces).
+unit app.options;
+
+fn find_user(id: Int32) -> Option[Text] do
+    when id == 1 do
+        give some("Ada");
+    end
+    give none;
+end
+
+fn load(id: Int32) -> Result[Text, Text] do
+    when id == 0 do
+        give err("unknown id");
+    end
+    give ok("Ada");
+end
+
+fn display(id: Int32) -> Option[Text] do
+    var name := find_user(id)?;
+    give some("user: " + name);
+end
+
+fn main() -> Void do
+    var a: Option[Text] := none;
+    var b: Option[Int32] := some(41);
+    var c: Result[Int32, Text] := ok(7);
+    var d := Option.some("qualified");
+    var e := Result[Text, Text].err("no");
+    var f := display(1);
+end

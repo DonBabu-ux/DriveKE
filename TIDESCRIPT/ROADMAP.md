@@ -15,11 +15,18 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 | # | Milestone | Status | Deliverables |
 |---|---|---|---|
 | M0.1 | Grammar & syntax | **COMPLETE (design)** 2026-12-13 | `specification/GRAMMAR.ebnf` (~90 productions), `specification/SYNTAX.md` (34 active + 8 reserved keywords, precedence table, decisions D1–D24, open questions U1–U14, error-handling + generics + semicolon sections), `specification/COMPILER_READINESS.md` (lexer/parser/AST/recovery/diagnostics recommendations), 6 verified examples, conformance corpus **27/27** (11 valid + 16 invalid), prototype regression set **13/13** |
-| M0.2 | Type system | NOT STARTED | `specification/TYPE_SYSTEM.md`: primitive types, inference rules, generics, type checking, conversions, Option/Result, diagnostics taxonomy |
+| M0.2 | Type system | **COMPLETE (design)** 2026-12-13 | `specification/TYPE_SYSTEM.md` (type universe + identity rules, literal typing D25, inference incl. omitted returns, per-construct checking rules D32, checked-arithmetic D26, zero implicit conversions + checked `as` D27, Option/Result + `?` D29, generics, shadowing D30, diagnostics catalog TDS-T0001…16); `when`-expressions adopted D31 (grammar + prototype + conformance updated); suites **13/13** and **30/30** |
 | M0.3 | Memory model | NOT STARTED | `specification/MEMORY_MODEL.md`: ownership, borrowing, lifetimes, managed memory + GC strategy, arenas, `unsafe`, destruction (`defer`), managed↔owned interaction |
 | M0.4 | Security model | NOT STARTED | `specification/SECURITY_MODEL.md`: capability grant/delegate/verify/revoke semantics, effect system, secret handling, sandbox boundaries, FFI security |
 | M0.5 | Execution model | NOT STARTED | `specification/EXECUTION_MODEL.md`: bytecode architecture, VM behavior, runtime responsibilities, native-compilation architecture sketch |
 | M0.6 | Specification review & consolidation | NOT STARTED — **gates M1** | re-verify every example against the grammar, resolve contradictions, close/confirm U1–U11 (incl. concurrency-keyword reservation U8 **before the keyword freeze**), consolidated `LANGUAGE_SPEC.md` |
+
+### M0.2 completion notes
+
+- `specification/TYPE_SYSTEM.md` is the M3 contract: rules only, no enforcement exists.
+- Resolves U1–U4, U7, U10 (see `SYNTAX.md` §11); `when`-expressions adopted with prototype + conformance verification.
+- Suites re-executed after every grammar change: prototype 13/13, conformance 30/30 (parse-level only; no typing is executed anywhere).
+- See `REPORTS/M0.2-COMPLETION-REPORT.md`. M0.3 starts only after user review.
 
 ### M0.1 completion notes
 

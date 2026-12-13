@@ -227,6 +227,7 @@ Consequences worth stating explicitly:
 | `(e)` | parenthesized expression |
 | `(a, b)` | 2-tuple expression; `(a,)` is a 1-tuple |
 | `[a, b, c]` | Array literal (D22); `[]` is the empty array; trailing comma allowed |
+| `when c do a otherwise do b end` | conditional **expression** (D31, M0.2); every branch is `do`-prefixed; `otherwise` mandatory; chains reuse the single-`end` rule |
 | `()` | the unit literal — the **value** of type `Void` |
 | `(A, B)` in type position | tuple type; `(T,)` is a 1-tuple type; `()` is **not** a type — the unit type is spelled `Void` |
 | `t.0` `t.1` … | tuple element access (`.` + integer is reserved for tuple positions; `a.b` remains member access) |
@@ -291,7 +292,7 @@ otherwise do
 end                     // <- the single terminator for the whole chain
 ```
 
-Rationale: the alternative (each `when` carrying its own `end`) produces `end end end` pyramids and ambiguous recovery. The chain is right-recursive in the grammar (`when_clause`), so the terminator is unambiguous. **`when` is a statement in M0.1.** A `when` *expression* (e.g. `var m := when flag do 1 otherwise 0 end;`) is **PROPOSED** and deliberately excluded — see §12.
+Rationale: the alternative (each `when` carrying its own `end`) produces `end end end` pyramids and ambiguous recovery. The chain is right-recursive in the grammar (`when_clause`), so the terminator is unambiguous. **`when` exists in two disjoint positions (D31, adopted at M0.2):** statement position (branches are statement lists, `otherwise` optional) and expression position (branches are single expressions, `otherwise` **mandatory** — `var m := when flag do 1 otherwise 0 end;`). The positions cannot be confused, so no ambiguity arises; branch typing lives in [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) §5.8.
 
 ---
 
@@ -415,6 +416,14 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D22 | Array literal `[a, b, c]`, `[]` empty; List/Map/Set literals deferred (U13) | arrays need literal syntax for ergonomics; Map/Set literal shapes interact with M0.2 collection semantics | RESOLVED-M0.1 |
 | D23 | **No function overloading** in M0.1 | overloading + inference = complex call resolution; distinct names, generics, and future `trait`s (M0.2) cover the need; revisit at M0.2 | RESOLVED-M0.1 (rejection) |
 | D24 | **No optional parameters** in M0.1 | record-field defaults cover constructor defaults; optional params complicate call sites; can be added later as a superset without breaking code | RESOLVED-M0.1 (rejection) |
+| D25 | Default literal types `Int64`/`Float64`; context adaptation with fit check; integer literals never become floats | resolves U2; one predictable default, explicit narrowing | RESOLVED-M0.2 → [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) §3 |
+| D26 | Checked integer arithmetic: overflow, `/0`, `%0`, bad shifts **trap** | security-first; wrapping explicit later | RESOLVED-M0.2 → TYPE_SYSTEM.md §5.5, §6.3 |
+| D27 | Zero implicit conversions; `as` is checked | resolves U10 per brief §4 | RESOLVED-M0.2 → TYPE_SYSTEM.md §6 |
+| D28 | No subtyping; nominal records/enums, structural tuples/fn types | predictable checking | RESOLVED-M0.2 → TYPE_SYSTEM.md §2.2 |
+| D29 | `none` + bare constructors `some`/`ok`/`err` (qualified forms stay valid) | resolves U3 | RESOLVED-M0.2 → TYPE_SYSTEM.md §7 |
+| D30 | Shadowing allowed for user names; predeclared names unshadowable | resolves U7 | RESOLVED-M0.2 → TYPE_SYSTEM.md §9 |
+| D31 | `when`-expressions adopted (mandatory `otherwise`, single-`end` chain) | resolves U1; verified by the prototype | RESOLVED-M0.2 → TYPE_SYSTEM.md §5.8 |
+| D32 | Mutability = root-`var` **and** per-field `var`; tuples immutable | keeps D20 meaningful through composition | RESOLVED-M0.2 → TYPE_SYSTEM.md §5.1 |
 
 ---
 
@@ -422,19 +431,22 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 
 Nothing below is in the grammar. Each item names a recommendation, per engineering rule 13.
 
-| # | Question | Options | Recommendation | Target |
+| # | Question | Options | Recommendation | Status / target |
 |---|---|---|---|---|
-| U1 | `when` as expression? | (a) stay statement-only; (b) add `when`-expression with mandatory `otherwise`, statement form keeps priority in statement position | (b) in M0.2, once branch-typing rules exist | M0.2 |
-| U2 | Default integer literal type | Int32 (Rust-like, cache-friendly) vs Int64 (range safety); overflow behavior tied to it | Int64 default + mandatory overflow policy per op, decided with arithmetic semantics | M0.2 |
-| U3 | `some` construction form | `Option.some(x)` (qualified, consistent with D7) vs bare `some(x)` predeclared function | qualified now; revisit with prelude design | M0.2 |
-| U4 | Return type omitted from `fn` — infer or default `Void`? | explicitness vs convenience | infer; require `-> Void` or `give;` for no-value returns | M0.2 |
-| U5 | Positional enum payloads | named-only (current) vs allow `case Pair(Int32, Text);` | keep named-only unless match design demands positional | M0.2 |
-| U6 | Item-level imports & re-exports | unit-only imports (current) vs `bring … from …` vs export lists | decide with module visibility semantics | M0.2 |
-| U7 | Shadowing & namespace rules (prelude shadowing, cross-unit names) | — | spell out with M0.2 name resolution | M0.2 |
-| U8 | Concurrency syntax (`spawn`, `async`, effects for it) | reserve nothing now vs pre-reserve | **decide before the M1 keyword freeze**; adding keywords after code exists breaks code | M0.6 gate |
-| U9 | Unicode identifiers, raw strings, multiline text, `=>` match-arm token | — | M0.6 review with M0.2 pattern-matching design | M0.6 |
-| U10 | Implicit conversions (if any) | none vs e.g. `Int32 → Int64` widening | prefer none; require `as`; revisit with numeric tower | M0.2 |
-| U11 | Opaque type aliases / newtypes | transparent-only (current) vs `type X is private …` | defer; note API-hiding need | M0.2 |
+| U1 | `when` as expression? | statement-only vs conditional expression with mandatory `otherwise` | adopted as expression | **RESOLVED-M0.2** (D31) — [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) §5.8 |
+| U2 | Default integer literal type | Int32 vs Int64; overflow policy tied to it | Int64 + checked arithmetic | **RESOLVED-M0.2** (D25, D26) |
+| U3 | Option/Result construction form | qualified `Option.some(x)` vs bare `some(x)` | bare constructors, qualified forms remain valid | **RESOLVED-M0.2** (D29) |
+| U4 | Omitted `fn` return type — infer or default `Void`? | explicit vs inferred | infer from `give`s; fall-off ⇒ `Void` | **RESOLVED-M0.2** — TYPE_SYSTEM.md §4 |
+| U5 | Positional enum payloads | named-only vs positional | keep named-only | REJECTED (stands, D7) — revisit only if `match` demands it |
+| U6 | Item-level imports & re-exports | unit-only vs selective imports vs export lists | decide with module visibility semantics | OPEN → M0.6 review |
+| U7 | Shadowing & namespace rules | — | locals shadow; predeclared names frozen | **RESOLVED-M0.2** (D30) |
+| U8 | Concurrency syntax (`spawn`, `async`, effects) | reserve nothing now vs pre-reserve | **decide before the M1 keyword freeze** | OPEN — M0.6 gate |
+| U9 | Unicode identifiers, raw/multiline text, `=>` token | — | review with pattern-matching design | OPEN → M0.6 |
+| U10 | Implicit conversions (if any) | none vs widening | none; `as` is checked | **RESOLVED-M0.2** (D27) |
+| U11 | Opaque type aliases / newtypes | transparent-only vs private representation | defer | OPEN → M0.6 |
+| U12 | `match` arm syntax and tokens (`=>` vs `do`/`give`, patterns, exhaustiveness) | — | design with pattern grammar | OPEN → M0.6 review (or user directive) |
+| U13 | `List`/`Map`/`Set` literal syntax | constructor calls vs literal forms | literal forms once collection semantics settle | OPEN → with stdlib/memory design (M0.3+) |
+| U14 | Optional parameters / overloading revisit | current rejections vs adoption | keep rejections unless M0.6 shows real need | OPEN (rejections stand, D23/D24) → M0.6 |
 
 ---
 
@@ -442,7 +454,7 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 
 Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist yet:
 
-- Type rules, inference, generics checking, conversions, `Option`/`Result` semantics → **M0.2** (`TYPE_SYSTEM.md`, not yet written).
+- Type rules, inference, generics checking, conversions, `Option`/`Result` semantics → **M0.2**, now specified in [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) (design only — nothing is enforced yet).
 - Ownership, borrowing, lifetimes, managed memory, `unsafe`, destruction → **M0.3** (`MEMORY_MODEL.md`, not yet written).
 - Capability granting/verification, effect system, sandboxing, FFI security → **M0.4** (`SECURITY_MODEL.md`, not yet written).
 - Bytecode, VM behavior, native backend → **M0.5** (`EXECUTION_MODEL.md`, not yet written).

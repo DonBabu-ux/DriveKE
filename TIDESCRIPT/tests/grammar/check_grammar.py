@@ -858,7 +858,34 @@ class Parser:
             return self.array_literal()
         if t[0] == KW and t[1] == "fn":
             return self.fn_literal()
+        if t[0] == KW and t[1] == "when":
+            return self.when_expr()
         self.err("expected an expression")
+
+    def when_expr(self):
+        # D31 (M0.2): `when` as a conditional expression — `otherwise`
+        # is mandatory, branches are single expressions, one `end`.
+        self.expect_kw("when")
+        self.expression()
+        self.expect_kw("do")
+        self.expression()
+        self.expect_kw("otherwise")
+        self.when_expr_tail()
+        self.expect_kw("end")
+        return ("when_expr",)
+
+    def when_expr_tail(self):
+        if self.accept_kw("do"):
+            self.expression()
+            return
+        if self.accept_kw("when"):
+            self.expression()
+            self.expect_kw("do")
+            self.expression()
+            if self.accept_kw("otherwise"):
+                self.when_expr_tail()
+            return
+        self.err("expected 'do' or 'when' after 'otherwise'")
 
     def array_literal(self):
         # D22: '[' elements ']' — elements may be empty.

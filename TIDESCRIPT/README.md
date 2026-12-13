@@ -85,7 +85,8 @@ As of 2026-12-13: **13/13** prototype checks and **27/27** conformance checks pa
 ## Documents
 
 - [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) — the authoritative brief, preserved verbatim.
-- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D24), open questions (U1–U14), error-handling and generics syntax.
+- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D32), open questions (U1–U14), error-handling and generics syntax.
+- [`specification/TYPE_SYSTEM.md`](specification/TYPE_SYSTEM.md) — type universe, inference, checking rules, conversions, Option/Result, diagnostics catalog (design contract for M3; nothing enforced yet).
 - [`specification/GRAMMAR.ebnf`](specification/GRAMMAR.ebnf) — the normative grammar.
 - [`ROADMAP.md`](ROADMAP.md) — what is done, what is next, what is blocked.
 - [`REPORTS/`](REPORTS/) — per-milestone engineering reports.

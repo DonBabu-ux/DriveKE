@@ -825,3 +825,9 @@ The sequence is now:
 * M0.5 — Execution architecture.
 
 Don't let the AI skip ahead. Each milestone should leave real, reviewable files behind.
+
+---
+
+### Review approval — 2026-12-13 (record)
+
+The user reviewed the completed M0.1 design (see `REPORTS/M0.1-COMPLETION-REPORT.md`) and directed: **"Proceed with the second"** — i.e., begin **M0.2 — Type System**, the second milestone in the fixed sequence (M0.1 → M0.2 → M0.3 → M0.4 → M0.5). No requirements were revised by this message; it records review approval of M0.1 and authorization to start M0.2 only.

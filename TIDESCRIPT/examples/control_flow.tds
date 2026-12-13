@@ -56,4 +56,14 @@ fn main() -> Void do
         sum += r;
     end
     readings[0] = sum;
+
+    // D31: `when` as a conditional expression (otherwise mandatory)
+    var state: Text := when sum > 20 do "high" otherwise do "low" end;
+    var level: Int32 := when sum > 50 do
+        3
+    otherwise when sum > 20 do
+        2
+    otherwise do
+        1
+    end;
 end
