@@ -466,6 +466,24 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D51 | Native backend must preserve sandbox guarantees or document the gap per platform; untrusted code falls back to the VM | brief §6C honesty requirement | RESOLVED-M0.4 → SECURITY_MODEL.md §9 |
 | D52 | Effect system: inferred effect sets + explicit `effect` lists; policy checked statically, grant checked at runtime | makes security-relevant operations auditable | RESOLVED-M0.4 → SECURITY_MODEL.md §4 |
 | D53 | Authentication/authorization are host/library responsibilities; the language defines interfaces only | no built-in identity system in a systems language | RESOLVED-M0.4 → SECURITY_MODEL.md §7 |
+| D54 | Both execution paths share the whole front end and the typed IR; they diverge only after it | brief §7 fixes both pipelines; one semantic source of truth prevents drift | RESOLVED-M0.5 → [`EXECUTION_MODEL.md`](EXECUTION_MODEL.md) §2 |
+| D55 | The typed IR carries types, explicit conversions, effect sets, and ownership/move facts; `when`/`?`/`each`/`defer` are lowered before the split | the IR is the contract both backends implement | RESOLVED-M0.5 → EXECUTION_MODEL.md §3 |
+| D56 | Generics are monomorphized per instantiation; `Dynamic` is the only uniform (boxed) type | no boxing for ordinary code; keeps the memory tiers meaningful | RESOLVED-M0.5 → EXECUTION_MODEL.md §3.2 |
+| D57 | The VM is a stack machine with explicit frames | simplest correct Rust implementation; a register machine would change the artifact format | RESOLVED-M0.5 → EXECUTION_MODEL.md §4.2 |
+| D58 | Bytecode container `.tbc` (magic, version, section table, content hash, strippable debug section); program bundle `.tprog`; version mismatches are rejected | artifact integrity and honest failure; debug info separable for reproducible builds | RESOLVED-M0.5 → EXECUTION_MODEL.md §4.1 |
+| D59 | Fixed-size instruction records: 1-byte opcode + operand payload; relative branch targets; little-endian, platform-independent | position-independent code; stable encoding; the final opcode table is fixed in M4 with tests | RESOLVED-M0.5 → EXECUTION_MODEL.md §4.2 |
+| D60 | Uniform 16-byte value slot: 1-byte tag + 8-byte payload + padding; small scalars inline, aggregates heap-referenced | one representation for both backends | RESOLVED-M0.5 → EXECUTION_MODEL.md §4.3 |
+| D61 | Frames carry locals, evaluation-stack base, drop list, and closure environment; closures capture by environment pointer with compiler promotion when needed | closure semantics must be identical in both backends | RESOLVED-M0.5 → EXECUTION_MODEL.md §4.4 |
+| D62 | Traps unwind deterministically, run pending destructors and `defer` cleanups, report a stable code + source location, and terminate the program | TideScript has no exception mechanism (M0.1 §14); checked stdlib variants are the alternative | RESOLVED-M0.5 → EXECUTION_MODEL.md §5.3 |
+| D63 | Collection iteration order is deterministic: arrays/lists by index, maps/sets by insertion order | reproducibility across runs, platforms, and backends; hash order rejected | RESOLVED-M0.5 → EXECUTION_MODEL.md §5.5 |
+| D64 | Strict IEEE-754 floating point (no fast-math, no contraction), checked integer arithmetic, immutable UTF-8 `Text`, Unicode-scalar `Char` | backend parity requires bit-identical numeric results | RESOLVED-M0.5 → EXECUTION_MODEL.md §5.6 |
+| D65 | Ownership is enforced statically; the runtime keeps move flags in debug builds only and implements refcounts, the managed heap, arenas, drops, and secret zeroization | defense in depth where cheap; no dynamic borrow tracking | RESOLVED-M0.5 → EXECUTION_MODEL.md §6.1 |
+| D66 | Capability checks happen at the point of use inside effect-performing instructions, guided by the artifact's effect tables | a check cannot be forgotten in the dispatch loop; revocation is immediate | RESOLVED-M0.5 → EXECUTION_MODEL.md §6.2 |
+| D67 | Sandbox limits (fuel, deadline, memory ceiling, frame depth) are enforced by the VM at defined points and reported as `TDS-S0009`/`TDS-R0007` | runaway programs must fail in a defined way, never by crashing the host | RESOLVED-M0.5 → EXECUTION_MODEL.md §6.3 |
+| D68 | The runtime exposes counters, statistics, frame inspection, and trace events for future debugger/LSP tooling | tooling must not require re-instrumenting the VM | RESOLVED-M0.5 → EXECUTION_MODEL.md §6.7 |
+| D69 | Native backend targets LLVM IR first (per brief §7), keeps the typed IR backend-neutral, and ships AOT only (no JIT initially) | brief's LLVM investigation; a JIT doubles the code-generation and sandbox surface too early | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.2 |
+| D70 | A parity contract lists exactly what VM and native must agree on; parity is claimed only after a differential suite passes | makes parity testable instead of aspirational (brief §7) | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.4 |
+| D71 | Native runs under the same sandbox profile; where a platform cannot enforce a boundary natively, the CLI refuses or falls back to the VM and says so | brief §6C requires honest platform limitations | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.5 |
 
 ---
 
@@ -493,6 +511,9 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 | U16 | Raw-pointer API surface for `unsafe` (exact prelude functions, `RawPtr[T]` ops) | provisional (§9) vs fixed API | fix the API at M0.6 review, before the Rust unsafe layer is written | OPEN → M0.6 |
 | U17 | `capability` keyword surface (named capability declarations? a capability type keyword?) | keep reserved vs adopt a declaration form | decide with the runtime capability API; the M0.4 model uses `Capability[K]` + `request`/`verify`/`revoke` | OPEN → M0.6 |
 | U18 | Policy language beyond literal constraints (wildcards, port ranges, time-bounded grants, delegation syntax) | literals only vs richer constraints | keep literals for M0.5; richer forms need a policy grammar | OPEN → M0.6 |
+| U19 | Bytecode opcode table and exact `.tbc` byte layout | — | fixed in M4 with the VM and its tests; M0.5 fixes the encoding rules only (D58/D59) | OPEN → M4 |
+| U20 | `rtlib` API shape (native/VM shared runtime library) | — | fixed in M4/M6; M0.5 fixes its responsibilities | OPEN → M4/M6 |
+| U21 | Tail-call optimization / deep-recursion handling | no TCO in v1 vs guaranteed TCO | keep frame growth + depth limit for v1; revisit if the depth limit bites in practice | OPEN → M4 (perf review) |
 
 ---
 
@@ -503,7 +524,7 @@ Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist
 - Type rules, inference, generics checking, conversions, `Option`/`Result` semantics → **M0.2**, now specified in [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) (design only — nothing is enforced yet).
 - Ownership, borrowing, lifetimes, managed memory, `unsafe`, destruction → **M0.3**, now specified in [`MEMORY_MODEL.md`](MEMORY_MODEL.md) (design only — no borrow checker, collector, or drop machinery exists).
 - Capability granting/verification, effect system, sandboxing, FFI security → **M0.4**, now specified in [`SECURITY_MODEL.md`](SECURITY_MODEL.md) (design only — no capability checker, effect checker, sandbox, or secret store exists).
-- Bytecode, VM behavior, native backend → **M0.5** (`EXECUTION_MODEL.md`, not yet written).
+- Bytecode, VM behavior, runtime duties, native backend → **M0.5**, now specified in [`EXECUTION_MODEL.md`](EXECUTION_MODEL.md) (design only — no compiler, bytecode, VM, runtime, or native backend exists).
 - Any running compiler, any executed program, any editor feature → **M1+**, gated on M0.6 review approval.
 
 ---

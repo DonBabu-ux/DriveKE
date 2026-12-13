@@ -3,7 +3,7 @@
 A general-purpose programming language with its own syntax, static type system, hybrid memory model, and a security architecture built into the language rather than bolted on. Implemented in Rust; executed on a virtual machine first, with native compilation planned after the core language stabilizes.
 
 > **STATUS — DESIGN PHASE. NOTHING RUNS YET.**
-> TideScript exists today as a formal grammar, a syntax specification, and verified examples. There is no compiler, no VM, no tooling, and no execution of any kind. Do not expect `tide`, `tpm`, or any command to exist. Milestone status: **M0.1 complete (design)**; the full specification review (M0.6) gates all implementation work.
+> TideScript exists today as a formal grammar plus five specification documents (syntax, types, memory, security, execution) and verified examples. There is no compiler, no VM, no tooling, and no execution of any kind. Do not expect `tide`, `tpm`, or any command to exist. Milestone status: **M0.1–M0.5 complete (design)**; the full specification review (M0.6) gates all implementation work.
 
 ## Naming
 
@@ -57,14 +57,15 @@ TIDESCRIPT/
 │   ├── LANGUAGE_SPEC.md      # spec index + status dashboard
 │   ├── GRAMMAR.ebnf          # formal grammar (normative)
 │   ├── SYNTAX.md             # syntax spec: keywords, precedence, decisions
-│   ├── TYPE_SYSTEM.md        # pending M0.2
-│   ├── MEMORY_MODEL.md       # pending M0.3
-│   ├── SECURITY_MODEL.md     # pending M0.4
-│   └── EXECUTION_MODEL.md    # pending M0.5
+│   ├── TYPE_SYSTEM.md        # type system (M0.2, design)
+│   ├── MEMORY_MODEL.md       # memory model (M0.3, design)
+│   ├── SECURITY_MODEL.md     # security model (M0.4, design)
+│   └── EXECUTION_MODEL.md    # execution model (M0.5, design)
 ├── examples/                 # *.tds files, all grammar-verified
 ├── tests/grammar/            # throwaway grammar-validation harness (NOT the compiler)
 │   └── negative/             # inputs that must be rejected
-├── tests/conformance/        # planned: real conformance suite (M1+)
+├── tests/conformance/syntax/ # syntax conformance corpus (parse-level)
+├── tests/spec/               # specification consistency checker (design verification)
 ├── REPORTS/                  # milestone engineering reports
 ├── compiler/                 # planned: Rust workspace (created at M1)
 ├── runtime/                  # planned: VM runtime (created at M4)
@@ -78,17 +79,19 @@ Empty/planned directories are deliberately not created until their milestone sta
 ```bash
 python3 tests/grammar/check_grammar.py                 # prototype regression set
 python3 tests/conformance/syntax/run_conformance.py    # Prompt-2 conformance corpus
+python3 tests/spec/check_spec_consistency.py           # specification consistency
 ```
 
-As of 2026-12-13: **13/13** prototype checks and **27/27** conformance checks pass (11 valid programs, 16 rejected invalid programs). Parse-level verification only — see [`tests/grammar/README.md`](tests/grammar/README.md) and [`tests/conformance/syntax/README.md`](tests/conformance/syntax/README.md) for exactly what this does and does not prove.
+As of 2026-12-13: **15/15** prototype checks, **40/40** conformance checks (16 valid programs, 24 rejected invalid programs), and the specification consistency check passes. Parse-level and document-level verification only — see [`tests/grammar/README.md`](tests/grammar/README.md), [`tests/conformance/syntax/README.md`](tests/conformance/syntax/README.md), and [`tests/spec/README.md`](tests/spec/README.md) for exactly what these do and do not prove.
 
 ## Documents
 
 - [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) — the authoritative brief, preserved verbatim.
-- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D32), open questions (U1–U14), error-handling and generics syntax.
+- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D71), open questions (U1–U21), error-handling and generics syntax.
 - [`specification/TYPE_SYSTEM.md`](specification/TYPE_SYSTEM.md) — type universe, inference, checking rules, conversions, Option/Result, diagnostics catalog (design contract for M3; nothing enforced yet).
 - [`specification/MEMORY_MODEL.md`](specification/MEMORY_MODEL.md) — ownership/moves, borrowing, lifetimes, shared & managed memory, GC strategy, arenas, unsafe, destruction (design contract for M3/M4; nothing enforced yet).
 - [`specification/SECURITY_MODEL.md`](specification/SECURITY_MODEL.md) — policy-vs-grant, capabilities, effect system, secrets, randomness/crypto, FFI, sandboxing, platform limits (design contract for M3/M5; nothing enforced yet).
+- [`specification/EXECUTION_MODEL.md`](specification/EXECUTION_MODEL.md) — pipeline, typed IR, bytecode container and instruction families, VM behavior, runtime duties, native-backend architecture (design contract for M1/M4/M6; nothing implemented yet).
 - [`specification/GRAMMAR.ebnf`](specification/GRAMMAR.ebnf) — the normative grammar.
 - [`ROADMAP.md`](ROADMAP.md) — what is done, what is next, what is blocked.
 - [`REPORTS/`](REPORTS/) — per-milestone engineering reports.

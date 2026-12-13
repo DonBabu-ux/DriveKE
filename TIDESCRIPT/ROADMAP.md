@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-12 |
-| **Overall status** | M0 (specification) in progress — M0.1 complete |
+| **Last updated** | 2026-12-13 |
+| **Overall status** | M0 (specification) in progress — M0.1–M0.5 complete as design; M0.6 (consolidation & review) next, and it gates M1 |
 | **Hard gate** | No compiler implementation starts before M0.6 review approval |
 
 Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPLEMENTED → TESTED → VERIFIED. A milestone is **COMPLETE (design)** when its specification documents are finished and cross-checked; it is **IMPLEMENTED** only when real code exists with tests.
@@ -18,8 +18,16 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 | M0.2 | Type system | **COMPLETE (design)** 2026-12-13 | `specification/TYPE_SYSTEM.md` (type universe + identity rules, literal typing D25, inference incl. omitted returns, per-construct checking rules D32, checked-arithmetic D26, zero implicit conversions + checked `as` D27, Option/Result + `?` D29, generics, shadowing D30, diagnostics catalog TDS-T0001…16); `when`-expressions adopted D31 (grammar + prototype + conformance updated); suites **13/13** and **30/30** |
 | M0.3 | Memory model | **COMPLETE (design)** 2026-12-13 | `specification/MEMORY_MODEL.md` (three allocation tiers D33, structural Copy D34, moves D35, borrows D36, lifetimes D42, deterministic drop + `defer` D37, shared/refcount D40, tracing GC D40, arenas D38, unsafe blocks+`unsafe fn` D39, no implicit clone D41, diagnostics TDS-B0001…10); grammar grew `unsafe fn`, `defer`, `arena`, `&`/`&mut`, `shared`/`managed`; keywords 39+6; suites **14/14** and **36/36** |
 | M0.4 | Security model | **COMPLETE (design)** 2026-12-13 | `specification/SECURITY_MODEL.md` (threat model + principles, policy-vs-grant D43, `Capability[K]` handles D44, closed kind taxonomy D45, point-of-use verification + instant revocation D46, no existence oracle D47, `Secret[T]` + zeroization + diagnostics hygiene D48, implicit-unsafe `foreign fn` D49, OS-CSPRNG-only + vetted crypto libs D50, VM/native parity with platform-limitation table D51, effect system D52, host-owned auth interfaces D53, sandbox boundaries, diagnostics TDS-S0001…10); grammar grew `effect` clauses and `foreign fn … from "…"`; keywords 42+5; suites **15/15** and **40/40** |
-| M0.5 | Execution model | NOT STARTED | `specification/EXECUTION_MODEL.md`: bytecode architecture, VM behavior, runtime responsibilities, native-compilation architecture sketch |
+| M0.5 | Execution model | **COMPLETE (design)** 2026-12-13 | `specification/EXECUTION_MODEL.md` (shared front end + typed IR D54/D55, monomorphized generics D56, stack-machine VM D57, `.tbc` container with versioning + content hash D58, instruction encoding D59, 16-byte tagged value slots D60, frames/closures D61, trap unwinding with destructors D62, deterministic insertion-order iteration D63, strict IEEE-754 D64, runtime memory/capability/sandbox/secret/FFI duties D65–D67, observability hooks D68, LLVM-IR native backend AOT-only D69, VM↔native parity contract D70, sandbox parity/fallback D71, runtime diagnostics TDS-R0001…12); **new** `tests/spec/check_spec_consistency.py` (decision/question/diagnostic/link/keyword consistency, executed) |
 | M0.6 | Specification review & consolidation | NOT STARTED — **gates M1** | re-verify every example against the grammar, resolve contradictions, close/confirm U1–U11 (incl. concurrency-keyword reservation U8 **before the keyword freeze**), consolidated `LANGUAGE_SPEC.md` |
+
+### M0.5 completion notes
+
+- `specification/EXECUTION_MODEL.md` is the M4/M6 contract: pipeline, typed IR, bytecode container and instruction families, VM behavior, runtime responsibilities, native-backend architecture, toolchain architecture. **Nothing is implemented** — no compiler, bytecode, VM, runtime, or native backend exists.
+- M0.5 introduced **no new language syntax**; the grammar, keyword registry (42 active + 5 reserved), and conformance corpus are unchanged by this milestone.
+- Added `tests/spec/check_spec_consistency.py` — a real, executed specification-consistency test (decision IDs, open-question IDs, diagnostic-code catalogs, Markdown links, keyword registry ↔ parser prototype). It found and fixed two wrong runtime-code references in the new document before the milestone was closed.
+- Suite results after this milestone: prototype **15/15**, conformance **40/40**, spec consistency **all checks passed** (plus a negative control proving the checker fails on injected errors).
+- See `REPORTS/M0.5-COMPLETION-REPORT.md`. M0.6 (consolidation & review) is next and gates M1.
 
 ### M0.2 completion notes
 

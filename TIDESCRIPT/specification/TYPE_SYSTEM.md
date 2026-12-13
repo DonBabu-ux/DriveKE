@@ -200,7 +200,7 @@ A `const` initializer must be a **constant expression**: literals; operators app
 
 ### 6.3 Traps
 
-A **trap** is a deterministic runtime error with a defined diagnostic (overflow, out-of-range conversion, out-of-bounds index, divide/modulo by zero, bad shift width, failed `Dynamic` cast, failed `UInt32 → Char`). Traps are never undefined behavior. Whether a trap is catchable in user code is an **M0.5 runtime decision** (recommendation: core operators trap fatally; stdlib offers checked variants returning `Result`). Native-backend parity is mandatory (brief §7).
+A **trap** is a deterministic runtime error with a defined diagnostic (overflow, out-of-range conversion, out-of-bounds index, divide/modulo by zero, bad shift width, failed `Dynamic` cast, failed `UInt32 → Char`). Traps are never undefined behavior. **Resolved in M0.5:** traps are **not catchable in user code** — they unwind deterministically (running pending destructors and `defer` cleanups), report a stable runtime code (`TDS-R0001…R0012`, see [`EXECUTION_MODEL.md`](EXECUTION_MODEL.md) §9.1), and terminate the program; the stdlib may offer checked variants that return `Result` instead of trapping. Native-backend parity is mandatory (brief §7) and is defined as a testable contract in `EXECUTION_MODEL.md` §7.4.
 
 ## 7. Option and Result (resolves U3 — D29)
 
