@@ -18,7 +18,7 @@ This document specifies TideScript's execution architecture: the compilation pip
 1. **One semantics, two backends.** The VM and the native backend must implement the *same* observable behavior (D66). The language's semantics are fixed by the typed IR, not by either backend.
 2. **VM first.** The brief fixes this order (brief §2, §7): the VM pipeline is built and stabilized before any native backend work begins.
 3. **Security boundaries are runtime responsibilities, not conventions.** Capability checks, sandbox limits, and secret hygiene are enforced by the runtime at well-defined points (D64).
-4. **Determinism.** For a defined program, the same inputs produce the same results, the same collection iteration order, and the same diagnostics — on every backend (D61, D62, D69).
+4. **Determinism.** For a defined program, the same inputs produce the same results, the same collection iteration order, and the same diagnostics — on every backend (D63 iteration order, D64 numeric semantics; artifact-level reproducibility in D58).
 5. **Honest failure.** Every runtime error is a *trap* with a stable diagnostic code and a source location where one exists. No undefined behavior, no silent coercion, no "it printed something" as a substitute for a specification.
 
 ---
@@ -202,7 +202,7 @@ loop:
     pc += 1
 ```
 
-The loop is a single dispatch loop over a `match` on the opcode (or a computed-goto style table on nightly Rust, behind a feature flag). The VM is **single-threaded** by design (concurrency is undesigned — U8); any future concurrency proposal must not change the observable semantics of a single-threaded program.
+The loop is a single dispatch loop over a `match` on the opcode (or a computed-goto style table on nightly Rust, behind a feature flag). The VM is **single-threaded** by design (concurrency is not adopted for 1.0 — D74; no concurrency keywords are reserved); any future concurrency proposal must not change the observable semantics of a single-threaded program.
 
 ### 5.2 Calls and returns
 
@@ -253,7 +253,7 @@ The early return runs the scope's cleanup chain (§3.4) exactly like any other e
 - `as` conversions follow the M0.2 §6.2 table, including the trapping cases (`TDS-R0002`).
 - `Text` is immutable UTF-8; `Char` is a Unicode scalar value. Encoding/decoding errors are traps or `Result`-returning library functions — never silent replacement characters.
 
-### 5.7 Determinism and reproducibility (D69)
+### 5.7 Determinism and reproducibility (D63, D64, D58)
 
 For a defined program (no `unsafe`, no foreign code, no concurrency, no ambient clock/randomness):
 
@@ -380,7 +380,7 @@ Parity is verified by a **differential test suite** (M6): the same program is ru
 
 - AOT artifacts are platform-specific and link `rtlib` statically by default; shared-library builds are opt-in.
 - Native builds record the compiler version and the typed-IR/binary interface version; a binary built by an incompatible compiler is rejected at load time with a clear message (D58's version rule applies to native artifacts too).
-- Reproducible native builds are a goal (D69): the same source and flags must produce the same binary bytes on the same toolchain. Absolute paths and timestamps must not leak into the output.
+- Reproducible native builds are a goal (the artifact rules of D58 apply to native artifacts too): the same source and flags must produce the same binary bytes on the same toolchain. Absolute paths and timestamps must not leak into the output.
 
 ---
 
@@ -484,6 +484,6 @@ Code families never overlap, and each code is stable once assigned: a code's mea
 - **The native linker, object format, and platform matrix** — M6.
 - **Package resolution and version semantics for `tpm`** — M5.
 - **Debugger wire formats and the LSP protocol details** — M5; the runtime hooks are fixed in §6.7.
-- **Concurrency** — undesigned (U8). The VM is single-threaded; no parallel execution, no data-race story, and no `Send`/`Sync`-style properties are specified or claimed.
-- **`match` / pattern matching runtime representation** — `match` is still a reserved keyword with no production (U12); pattern matching is a compile-time construct, so this document reserves the question rather than answering it.
+- **Concurrency** — not adopted for 1.0 (D74). The VM is single-threaded; no parallel execution, no data-race story, and no `Send`/`Sync`-style properties are specified or claimed. A future revision that adds concurrency must preserve the semantics of single-threaded programs and the sandbox model.
+- **`match` / pattern matching runtime representation** — `match` is a reserved keyword with no production and is not adopted for 1.0 (D84); pattern matching is a compile-time construct, so this document reserves the question rather than answering it.
 - **Any enforcement.** No compiler, VM, runtime, native backend, or executed program exists. Every statement in this document is a design contract for M1–M6.

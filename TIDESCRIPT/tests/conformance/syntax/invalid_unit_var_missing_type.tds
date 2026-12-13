@@ -1,0 +1,7 @@
+// EXPECT: PARSE FAILURE
+// D2: unit-level bindings MUST carry an explicit type annotation
+// (GRAMMAR.ebnf var_decl requires ":" type_expr). Inference applies to
+// local bindings only.
+unit app.bad_unit_var;
+
+var counter := 0;

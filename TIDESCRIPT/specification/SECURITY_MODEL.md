@@ -255,6 +255,6 @@ The `security` block syntax (M0.1) is unchanged; M0.4 fixes its **meaning** (pol
 
 - **Bytecode/VM mechanics** of capability checks, fuel metering, sandbox setup, secret zeroization in the runtime — **M0.5**.
 - **The effect system's interaction with concurrency** (suspend/resume, effect polymorphism) — blocked on U8.
-- **Trait syntax** for the `Authenticator`/`Authorizer` interfaces — reserved, pending the trait decision.
-- **Policy language for `security` blocks** beyond the current literal constraints (e.g. wildcards, ranges, time-bounded grants) — U18.
+- **Trait syntax** for the `Authenticator`/`Authorizer` interfaces — reserved; not adopted for 1.0, so these are library-level concepts described by their responsibilities rather than by language syntax.
+- **Policy language for `security` blocks** beyond the current literal constraints (e.g. wildcards, ranges, time-bounded grants) — **resolved for 1.0 by D78**: constraints stay literal-only (`path "…"`, `host "…"`, `port N`, `amount N`); richer forms need a policy grammar and are deferred.
 - **Any enforcement.** No capability checker, effect checker, sandbox, secret store, or crypto binding exists. §10 is a contract, not a feature, and no program has ever been run under any of these rules.

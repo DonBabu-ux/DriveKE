@@ -1,12 +1,13 @@
-# TideScript — Specification Consistency Checker
+# TideScript — Specification Checkers
 
 **Status: TESTED (document-level consistency only).** Run from `TIDESCRIPT/`:
 
 ```bash
-python3 tests/spec/check_spec_consistency.py
+python3 tests/spec/check_spec_consistency.py     # ids, catalogs, links, keywords
+python3 tests/spec/check_doc_examples.py         # every tds block vs the grammar
 ```
 
-Latest actual result (2026-12-13): **all checks passed** (71 decisions, 21 open questions, 48 diagnostic codes across four families, 42 active + 5 reserved keywords, 18 documents scanned).
+Latest actual result (2026-12-13): **consistency — all checks passed** (85 decisions, 21 open questions, 48 diagnostic codes across four families, 42 active + 5 reserved keywords, 20 documents scanned); **doc examples — all examples behave as documented** (23 `tds` blocks checked, 1 conceptual skip).
 
 ## What it checks
 
@@ -22,6 +23,17 @@ Latest actual result (2026-12-13): **all checks passed** (71 decisions, 21 open 
 
 This is a **specification test**, not a compiler test. A passing run means the documents agree with each other — it does not mean any TideScript program is type-correct, memory-safe, secure, or runnable. No compiler, type checker, borrow checker, capability checker, VM, or runtime exists.
 
+## The documentation-example checker (`check_doc_examples.py`)
+
+It extracts every fenced ` ```tds ` block from every document in `TIDESCRIPT/` and parses it with the prototype from `tests/grammar/check_grammar.py`:
+
+- a block that starts with `unit` is parsed as a program;
+- otherwise it is tried as unit-level items, as a function body, and as an expression — a fragment is legitimate in any of those contexts;
+- a block containing `// EXPECT: PARSE FAILURE` is asserted to **fail**;
+- a block containing `// CONCEPTUAL` is **skipped** (it documents a prelude shape that user source cannot write) and counted separately.
+
+It is how the M0.6 review found three documentation examples that the grammar rejects.
+
 ## Negative control
 
-The checker is proven to fail when it should. Injecting a temporary document that references an undefined decision, an undefined open question, an undefined diagnostic code, and a missing link produced exactly four failures and exit code 1; removing the file restored a clean pass. Without this control, an "all checks passed" line would be meaningless.
+The consistency checker is proven to fail when it should. Injecting a temporary document that references an undefined decision, an undefined open question, an undefined diagnostic code, and a missing link produced exactly four failures and exit code 1; removing the file restored a clean pass. Without this control, an "all checks passed" line would be meaningless.

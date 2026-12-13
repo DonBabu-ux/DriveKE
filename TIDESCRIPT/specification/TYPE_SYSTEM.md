@@ -94,7 +94,7 @@ Nothing else — in particular there is no int→float adaptation, no numeric co
 - **Omitted return types (resolves U4):** `fn f(…) do … end` without `-> T` infers its return type from the `give` expressions: all `give` expressions must have one common type (literal-adapted); if the body can complete without `give`, the inferred type is `Void` and any `give e;` with `e` non-`Void` is an error. An *explicit* `-> T` with a body that can fall off the end requires `T = Void` (`TDS-T0012`).
 - **Generic instantiation:** at a call of `f[T1, …]`, explicit `[…]` pins the parameters; otherwise parameters unify against argument types. A parameter that never appears in a parameter type cannot be inferred and must be given explicitly (`TDS-T0003`). There are **no bounds in M0.2** (§8): a `T` value may be bound, passed, returned, stored, and wrapped in `Option`/containers — any *operation* on `T` (operators, methods, field access) is a compile error until bounds exist with `trait` (future milestone).
 - **`when` expressions:** condition must be `Bool`; all branch expressions unify to one type (literal adaptation allowed per branch); otherwise `TDS-T0015`.
-- **`each`/`for` bindings:** `each v in xs` — `v`'s type is the element type of `xs` (`Array[T]`/`List[T]`/`Set[T]`/`Text`→`Char`/`Map[K,V]`→`(K, V)`); `for i in r` — `i`'s type is `r`'s operand type (§5.9). Iteration order: `Array`/`List`/`Text` = positional; `Map`/`Set` = **unspecified** (programs must not depend on it).
+- **`each`/`for` bindings:** `each v in xs` — `v`'s type is the element type of `xs` (`Array[T]`/`List[T]`/`Set[T]`/`Text`→`Char`/`Map[K,V]`→`(K, V)`); `for i in r` — `i`'s type is `r`'s operand type (§5.9). Iteration order: `Array`/`List`/`Text` = positional; `Map`/`Set` = **insertion order** (D63 — resolved in M0.5; this supersedes the earlier "unspecified" wording).
 
 ## 5. Checking rules per construct
 
@@ -204,9 +204,10 @@ A **trap** is a deterministic runtime error with a defined diagnostic (overflow,
 
 ## 7. Option and Result (resolves U3 — D29)
 
-Normative definitions (predeclared, may not be re-defined):
+Normative definitions (predeclared, may not be re-defined). **These are the shapes of the prelude-declared types, not user-writable source** — user code cannot declare them, and the `none` variant cannot be written with `case none;` because `none` is a keyword literal, not an identifier (M0.6 review finding; enforced by `invalid_enum_variant_keyword_name.tds`):
 
 ```tds
+// CONCEPTUAL — prelude-declared type shape; not writable in TideScript source.
 enum Option[T] do
     case some(value: T);
     case none;
@@ -217,6 +218,8 @@ enum Result[T, E] do
     case err(error: E);
 end
 ```
+
+Consequently the absent value is spelled with the `none` **keyword literal**; the qualified spelling `Option.none` is **not** valid syntax (the qualified forms of the other constructors remain valid — see §7.1).
 
 ### 7.1 Constructors
 
@@ -295,8 +298,8 @@ Codes are assigned here so M3 and tooling can be built against stable identifier
 
 ## 12. What this document does NOT specify (honest boundaries)
 
-- **Ownership/borrowing effects on typing** (moves, borrows as types, lifetimes) → **M0.3**; §5.1's mutability rule is intentionally preliminary to that layer.
-- **Effect typing** for security-sensitive operations → **M0.4**.
-- **Trap mechanism, collection representation, generic representation, `Dynamic` layout, iteration order guarantees** → **M0.5**.
-- **Pattern matching (`match`), collection literals (U13), opaque aliases (U11), item-level imports (U6), trait bounds** → open, per `SYNTAX.md` §11.
+- **Ownership/borrowing effects on typing** (moves, borrows as types, lifetimes) → **M0.3**, now specified in [`MEMORY_MODEL.md`](MEMORY_MODEL.md); §5.1's mutability rule is intentionally preliminary to that layer.
+- **Effect typing** for security-sensitive operations → **M0.4**, now specified in [`SECURITY_MODEL.md`](SECURITY_MODEL.md).
+- **Trap mechanism, collection representation, generic representation, `Dynamic` layout, iteration order guarantees** → **M0.5**, now specified in [`EXECUTION_MODEL.md`](EXECUTION_MODEL.md): traps are fatal with stable codes (D62, `TDS-R…`), generics are monomorphized (D56), values use uniform tagged slots (D60), and collection iteration order is deterministic — insertion order for `Map`/`Set` (D63).
+- **Pattern matching (`match`), collection literals, opaque aliases, item-level imports, trait bounds** → resolved **against adoption for 1.0** in M0.6 (D79, D81, D82, D84); the syntax surface stays closed until a future language revision.
 - **Any enforcement.** Nothing in this document is executed or checked anywhere yet; the catalog in §10 is a contract, not a feature.

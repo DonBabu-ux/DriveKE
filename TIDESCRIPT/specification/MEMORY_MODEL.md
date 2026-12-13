@@ -105,6 +105,7 @@ end
 - The object is destroyed when the **last handle** drops — deterministic, and independent of GC timing.
 - **Limitation (documented, not a bug):** reference cycles (`a` holding a `Shared` handle to `b` and vice versa) **leak**; the counts never reach zero. Use `managed` for cyclic graphs.
 - `Shared` objects may be mutated only through `&mut` borrows of the handle's target, subject to the aliasing rules of §3 — reference counting does **not** grant interior mutability.
+- **M0.6 clarification (D72):** such a borrow is a borrow of the **target object**, not of the handle. Two copies of the same `Shared[T]` handle therefore still conflict with each other — copying a handle does not create a second mutable path to the object. The same rule applies to `Managed[T]`.
 
 ## 7. Managed memory and the collector (D40)
 
@@ -138,7 +139,7 @@ end
 
 - `unsafe do … end` blocks and `unsafe fn` declarations mark code where the compiler's guarantees are deliberately suspended.
 - Inside an unsafe context the following become available (the **raw API surface is provisional** — U16):
-  - raw pointers (`RawPtr[T]`) obtained via the prelude's `addr_of(x)` / `raw_ptr_of(x)` helpers;
+  - raw pointers (`RawPtr[T]`) obtained via the prelude's `addr_of(x)` helper — **the API surface is now fixed by D76** (`addr_of`, `ptr_null`, `ptr_read`, `ptr_write`, `ptr_offset`, `ptr_is_null`; the earlier provisional `raw_ptr_of` spelling is dropped in favour of `addr_of`);
   - unchecked reads/writes through raw pointers;
   - raw copies of move values (bypassing move semantics).
 - **What unsafe may break:** use-after-free, double-free, dangling references, data races through aliased raw pointers, buffer overruns, and invariant violations of types whose invariants the compiler relies on.
@@ -203,7 +204,7 @@ Grammar changes are listed in `GRAMMAR.ebnf` (D33–D39 notes). The keyword regi
 
 ## 14. What this document does NOT specify (honest boundaries)
 
-- **Layout and representation** of any type in memory; stack vs heap decisions for owned aggregates; string representation beyond "owned buffer" — **M0.5** (execution model).
+- **Layout and representation** of any type in memory; stack vs heap decisions for owned aggregates; string representation beyond "owned buffer" — **partly resolved in M0.5**: value slots and the 16-byte tagged representation are fixed (D60), `Text` is immutable UTF-8 (D64), and ownership mechanics are assigned to the runtime (D65). What remains open: exact struct field layout/ordering, alignment, and collector-internal data structures (M4).
 - **Threading, data races, `Send`/`Sync`-style properties** — concurrency is not designed yet (U8), so race-freedom claims are **not** made; brief §6A's "where the memory model permits prevention" is currently limited to single-threaded aliasing rules.
 - **Effects of the security model** on allocation (e.g. allocation limits, allocation-side capabilities) — **M0.4**.
 - **Sandbox/heap limits and GC tunables** — M0.4/M0.5.

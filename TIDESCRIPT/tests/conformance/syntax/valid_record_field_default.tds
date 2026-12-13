@@ -1,0 +1,16 @@
+// EXPECT: PARSE SUCCESS
+// M0.6 review finding: a record field may carry a default initializer
+// (GRAMMAR.ebnf field_decl = [ "var" ], identifier, ":", type_expr,
+// [ ":=", expression ], ";"). A field with a default may be omitted at
+// construction; a field without one must be supplied.
+unit app.record_defaults;
+
+record Settings do
+    name: Text;
+    var retries: Int32 := 3;
+end
+
+fn main() -> Void do
+    var s := Settings(name: "db");
+    var s2 := Settings(name: "db", retries: 5);
+end

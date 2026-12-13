@@ -1,0 +1,11 @@
+// EXPECT: PARSE FAILURE
+// M0.6 review finding: enum variant names must be identifiers, and
+// keywords are not identifiers. `none` is the keyword literal for the
+// absent value (D13/D29); the prelude-declared Option type cannot be
+// re-declared by user source with a `case none;` variant.
+unit app.bad_variant_keyword;
+
+enum Option do
+    case some(value: Int64);
+    case none;
+end

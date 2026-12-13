@@ -101,9 +101,9 @@ bring app.helpers as help;  // alias binding (RESOLVED-M0.1)
 
 - `bring` imports **units** (modules). It binds the **last segment** of the dotted path (or the alias) to that unit; members are then accessed by qualification: `console.print(…)`, `help.utility_fn(…)`.
 - Unit names and path segments are `lower_snake_case` (§10). The file location must correspond to the unit path (a dotted path maps to directories); the compiler enforces this from M1 onward.
-- Item-level selective imports (`bring core.console.print;`) are **PROPOSED**, not in the grammar. M0.1 imports units only; qualified access suffices.
+- Item-level selective imports (`bring core.console.print;`) are **not adopted** for 1.0 (D79): `bring` imports whole units, and qualified access covers the use case.
 - **Circular imports:** the grammar places no restriction on which units may `bring` which, so import cycles are grammatical. Policy (RESOLVED-M0.1 as a recommendation, to be confirmed with M0.2 name resolution): cycles are *permitted* and resolved by the compiler as a fixed-point over declarations, like Rust's crate-internal module graph; a cycle that is genuinely unresolvable (e.g., a constant whose value depends on itself) is a semantic error reported honestly, not silently broken. This is a semantic-level rule the EBNF cannot express.
-- Re-exports are **DEFERRED** (M0.2 module semantics).
+- Re-exports are **not adopted** for 1.0 (D79) — a unit re-exports by being `open`.
 
 **RESOLVED-M0.1 — visibility:** every top-level item may be prefixed with `open`. Without `open`, an item is visible only inside its own unit. Cross-unit access requires `open` on the item. Member-level visibility inside records/enums follows the type's own visibility (no per-field modifiers in M0.1). Alternatives considered: Rust-style `pub` (rejected: too Rust-identical), `export` (rejected: collides conceptually with the import side, which `bring` already covers). `open` was chosen to fit the short-English-word vocabulary.
 
@@ -143,12 +143,13 @@ var counter: Int32 := 0;               // mutable binding
 
 ### 5.2 Functions
 
-**APPROVED** (from the sample): `fn name(param: Type, …) -> Type do … end`. The return-type annotation is optional in the grammar; when omitted, the return type is inferred or `Void` (M0.2 decides the exact rule — see §12 open questions).
+**APPROVED** (from the sample): `fn name(param: Type, …) -> Type do … end`. The return-type annotation is optional in the grammar; when omitted, the return type is inferred, and a function that falls off the end returns `Void` (M0.2 §4).
 
 - Parameters are immutable bindings by default; mutability of parameters is an M0.3 (memory model) decision.
 - A function's last statement need not be `give`; falling off the end is a typing question (M0.2). `give;` (no expression) is legal grammar-wise and will mean "return the `Void` value" once M0.2 fixes Void's value semantics.
 - No `main` magic at the grammar level. Convention: the entry point is `fn main` in unit `app.main`; enforcement arrives with the compiler (M1+).
 - **Effect clause (D52, M0.4):** `fn f(…) -> T effect filesystem.read, network.connect do … end` declares the security effects a function requires; it sits after the optional return type and before `do`. `foreign fn` declarations (D49) carry the effect `ffi.call` implicitly. Semantics in [`SECURITY_MODEL.md`](SECURITY_MODEL.md) §4.
+- **Optional parameters and overloading are not part of 1.0** (D23/D24, reaffirmed in M0.6 by D83): every parameter is required, and every function name denotes exactly one signature.
 
 ### 5.3 Type aliases
 
@@ -157,7 +158,7 @@ type Meters = Float64;            // RESOLVED-M0.1
 open type UserId = UInt64;
 ```
 
-Note the deliberate split: type aliases use `=`; value bindings use `:=`. Aliases are transparent; whether they also allow opaque (`newtype`) wrappers is an M0.2 decision.
+Note the deliberate split: type aliases use `=`; value bindings use `:=`. Aliases are transparent; opaque (`newtype`) wrappers are **not adopted** for 1.0 (D81) — they interact with the memory model and are better designed with it.
 
 ### 5.4 Records
 
@@ -182,8 +183,10 @@ end
       var retries: Int32 := 3;   // mutable, may be omitted at construction
   end
 
-  var s := Settings(name: "db");          // retries defaults to 3
-  var s2 := Settings(name: "db", retries: 5);
+  fn main() -> Void do
+      var s := Settings(name: "db");          // retries defaults to 3
+      var s2 := Settings(name: "db", retries: 5);
+  end
   ```
 
 - **Construction is a call with labeled fields** — `Point(x: 1.0, y: 2.0)` — not a struct-literal with braces. This keeps `{ }` out of the language entirely and matches the labeled-argument call syntax (§8.4).
@@ -199,7 +202,9 @@ enum Shape do                     // RESOLVED-M0.1 syntax
     case Nothing;
 end
 
-var unit_circle := Shape.Circle(radius: 1.0);   // qualified variant
+fn main() -> Void do
+    var unit_circle := Shape.Circle(radius: 1.0);   // qualified variant
+end
 ```
 
 - Variants are introduced with `case` and carry **named payloads only** in M0.1 (positional payloads rejected — they make future pattern matching and labeled construction ambiguous).
@@ -251,7 +256,7 @@ Consequences worth stating explicitly:
 | `(A, B)` in type position | tuple type; `(T,)` is a 1-tuple type; `()` is **not** a type — the unit type is spelled `Void` |
 | `t.0` `t.1` … | tuple element access (`.` + integer is reserved for tuple positions; `a.b` remains member access) |
 | `a[i]` / `a[i, j]` | indexing; comma-separated index arguments also admit explicit generic type application `f[T, U](…)` — the index-vs-type-application split is an M0.2 typing decision |
-| `List`/`Map`/`Set` literals | **none in M0.1** — type syntax exists (`List[T]`, `Map[K, V]`, `Set[T]`); literal syntax is U13, deferred to M0.2 |
+| `List`/`Map`/`Set` literals | **none** — type syntax exists (`List[T]`, `Map[K, V]`, `Set[T]`), and collections are built with constructor calls; literal syntax is **not adopted** for 1.0 (D82) |
 
 ### 6.3 Conversion
 
@@ -321,7 +326,7 @@ Rationale: the alternative (each `when` carrying its own `end`) produces `end en
 
 ### 8.1 Identifiers
 
-`[A-Za-z_][A-Za-z0-9_]*` — ASCII in M0.1. Unicode identifiers are **DEFERRED** (M0.6 review; requires an XID-based rule and normalization policy). Raw identifiers (`r#type`) are not provided; if a name collides with a keyword, pick another name.
+`[A-Za-z_][A-Za-z0-9_]*` — ASCII only, and that stands for 1.0 (D80). Unicode identifiers remain unadopted (they would require an XID-based rule and a normalization policy). Raw identifiers (`r#type`) are not provided; if a name collides with a keyword, pick another name.
 
 ### 8.2 Naming conventions (lint-level, not grammar-level)
 
@@ -355,7 +360,7 @@ There are **no type suffixes** (`42i64` does not exist). Literal typing (default
 - Text: double quotes — `"TideScript\n"`. Escapes: `\n` `\t` `\r` `\0` `\\` `\"` `\'` `\u{1F600}` (1–6 hex digits).
 - Char: single quotes — `'A'`, `'\n'`, `'\u{00E9}'`.
 - String interpolation is **DEFERRED** (M0.2/M5); concatenation via `+` is available.
-- Raw strings / multiline strings are **DEFERRED** (M0.6).
+- Raw strings / multiline strings are **not adopted** for 1.0 (D80).
 
 ### 8.6 Predeclared identifiers (not keywords)
 
@@ -484,6 +489,20 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D69 | Native backend targets LLVM IR first (per brief §7), keeps the typed IR backend-neutral, and ships AOT only (no JIT initially) | brief's LLVM investigation; a JIT doubles the code-generation and sandbox surface too early | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.2 |
 | D70 | A parity contract lists exactly what VM and native must agree on; parity is claimed only after a differential suite passes | makes parity testable instead of aspirational (brief §7) | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.4 |
 | D71 | Native runs under the same sandbox profile; where a platform cannot enforce a boundary natively, the CLI refuses or falls back to the VM and says so | brief §6C requires honest platform limitations | RESOLVED-M0.5 → EXECUTION_MODEL.md §7.5 |
+| D72 | A `&mut` borrow taken through a `Shared[T]`/`Managed[T]` handle borrows the **target object**, not the handle; copying a handle does not create a second mutable path | removes an ambiguity in M0.3 §6 that the borrow checker must answer | RESOLVED-M0.6 → MEMORY_MODEL.md §6 |
+| D73 | The absent value is spelled with the `none` keyword literal only — `Option.none` is invalid syntax, and the prelude-declared `Option`/`Result` cannot be redeclared by user source | keywords are not identifiers, so `case none;` is unrepresentable; the literal is the user-facing form | RESOLVED-M0.6 → TYPE_SYSTEM.md §7 |
+| D74 | Concurrency syntax is **not** reserved and not designed for 1.0: no `spawn`/`async`/`await` keywords; the VM is single-threaded; concurrency is a post-1.0 language revision that must preserve single-threaded semantics and the sandbox model | resolves U8 before the M1 keyword freeze; reserving unused keywords costs usability for nothing | RESOLVED-M0.6 → EXECUTION_MODEL.md §5.1 |
+| D75 | Lifetimes remain inferred-only; no lifetime annotations or lifetime parameters in 1.0 | resolves U15; adding them later is a grammar change, so it stays a future revision | RESOLVED-M0.6 → MEMORY_MODEL.md §4 |
+| D76 | The unsafe raw-pointer API is fixed: `RawPtr[T]` (Copy, opaque) plus predeclared unsafe-only functions `addr_of(place)`, `ptr_null()`, `ptr_read(ptr)`, `ptr_write(ptr, value)`, `ptr_offset(ptr, count)`, `ptr_is_null(ptr)` | resolves U16 before the Rust unsafe layer is written | RESOLVED-M0.6 → MEMORY_MODEL.md §9 |
+| D77 | `capability` stays a reserved keyword and is not adopted; capabilities use `Capability[K]` with `request`/`verify`/`revoke` | resolves U17; the runtime API is already fixed by M0.4 | RESOLVED-M0.6 → SECURITY_MODEL.md §3.2 |
+| D78 | Security policy constraints stay literal-only for 1.0: `path "…"`, `host "…"`, `port N`, `amount N` | resolves U18; richer constraints need a policy grammar | RESOLVED-M0.6 → SECURITY_MODEL.md §3.1 |
+| D79 | No selective item-level imports and no re-exports for 1.0; `bring` imports whole units | resolves U6; qualified access already covers the use case | RESOLVED-M0.6 → SYNTAX.md §3 |
+| D80 | Identifiers remain ASCII-only; raw/multiline text literals and a `=>` token are not adopted for 1.0 | resolves U9; keeps the lexer and the keyword/token inventory closed | RESOLVED-M0.6 → SYNTAX.md §8.1 |
+| D81 | Type aliases remain transparent; no opaque aliases/newtypes for 1.0 | resolves U11; opaque types interact with the memory model and are better designed with it | RESOLVED-M0.6 → SYNTAX.md §5.3 |
+| D82 | No collection literal syntax for 1.0; collections are built with constructor calls | resolves U13; literal syntax would freeze collection semantics prematurely | RESOLVED-M0.6 → SYNTAX.md §6.2 |
+| D83 | Optional parameters and overloading remain rejected | resolves U14; D23/D24 stand | RESOLVED-M0.6 → SYNTAX.md §5.2 |
+| D84 | `match` / pattern matching is not adopted for 1.0; `match` stays reserved, and Option/Result consumption uses `?` plus stdlib helpers | resolves U12 without freezing the pattern grammar; adopting it later remains possible because the keyword is reserved | RESOLVED-M0.6 → SYNTAX.md §14 |
+| D85 | The `tide` CLI surface is fixed as `build`/`run`/`check`/`test`/`fmt`/`doc`/`emit`; `tpm` handles dependencies; `tide.toml` is the manifest | promotes the M0.5 proposals to decisions so M5 can be planned against a stable surface | RESOLVED-M0.6 → EXECUTION_MODEL.md §8 |
 
 ---
 
@@ -498,19 +517,19 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 | U3 | Option/Result construction form | qualified `Option.some(x)` vs bare `some(x)` | bare constructors, qualified forms remain valid | **RESOLVED-M0.2** (D29) |
 | U4 | Omitted `fn` return type — infer or default `Void`? | explicit vs inferred | infer from `give`s; fall-off ⇒ `Void` | **RESOLVED-M0.2** — TYPE_SYSTEM.md §4 |
 | U5 | Positional enum payloads | named-only vs positional | keep named-only | REJECTED (stands, D7) — revisit only if `match` demands it |
-| U6 | Item-level imports & re-exports | unit-only vs selective imports vs export lists | decide with module visibility semantics | OPEN → M0.6 review |
+| U6 | Item-level imports & re-exports | unit-only vs selective imports vs export lists | unit-only for 1.0 | **RESOLVED-M0.6** (D79) |
 | U7 | Shadowing & namespace rules | — | locals shadow; predeclared names frozen | **RESOLVED-M0.2** (D30) |
-| U8 | Concurrency syntax (`spawn`, `async`, effects) | reserve nothing now vs pre-reserve | **decide before the M1 keyword freeze** | OPEN — M0.6 gate |
-| U9 | Unicode identifiers, raw/multiline text, `=>` token | — | review with pattern-matching design | OPEN → M0.6 |
+| U8 | Concurrency syntax (`spawn`, `async`, effects) | reserve nothing now vs pre-reserve | reserve nothing; concurrency is a post-1.0 revision | **RESOLVED-M0.6** (D74) — nothing reserved before the M1 keyword freeze |
+| U9 | Unicode identifiers, raw/multiline text, `=>` token | — | ASCII identifiers; no raw/multiline text; no `=>` token | **RESOLVED-M0.6** (D80) |
 | U10 | Implicit conversions (if any) | none vs widening | none; `as` is checked | **RESOLVED-M0.2** (D27) |
-| U11 | Opaque type aliases / newtypes | transparent-only vs private representation | defer | OPEN → M0.6 |
-| U12 | `match` arm syntax and tokens (`=>` vs `do`/`give`, patterns, exhaustiveness) | — | design with pattern grammar | OPEN → M0.6 review (or user directive) |
-| U13 | `List`/`Map`/`Set` literal syntax | constructor calls vs literal forms | literal forms once collection semantics settle | OPEN → with stdlib/memory design (M0.3+) |
-| U14 | Optional parameters / overloading revisit | current rejections vs adoption | keep rejections unless M0.6 shows real need | OPEN (rejections stand, D23/D24) → M0.6 |
-| U15 | Explicit lifetime annotations / lifetime parameters | inferred-only vs written lifetimes | keep inferred-only for now; adding them later is a grammar change, so decide before M1 keyword freeze | OPEN → M0.6 gate |
-| U16 | Raw-pointer API surface for `unsafe` (exact prelude functions, `RawPtr[T]` ops) | provisional (§9) vs fixed API | fix the API at M0.6 review, before the Rust unsafe layer is written | OPEN → M0.6 |
-| U17 | `capability` keyword surface (named capability declarations? a capability type keyword?) | keep reserved vs adopt a declaration form | decide with the runtime capability API; the M0.4 model uses `Capability[K]` + `request`/`verify`/`revoke` | OPEN → M0.6 |
-| U18 | Policy language beyond literal constraints (wildcards, port ranges, time-bounded grants, delegation syntax) | literals only vs richer constraints | keep literals for M0.5; richer forms need a policy grammar | OPEN → M0.6 |
+| U11 | Opaque type aliases / newtypes | transparent-only vs private representation | transparent-only for 1.0 | **RESOLVED-M0.6** (D81) |
+| U12 | `match` arm syntax and tokens (`=>` vs `do`/`give`, patterns, exhaustiveness) | adopt now vs defer | defer; `match` stays reserved; `?` + stdlib helpers cover Option/Result | **RESOLVED-M0.6** (D84) — a later revision may still adopt it |
+| U13 | `List`/`Map`/`Set` literal syntax | constructor calls vs literal forms | constructor calls for 1.0 | **RESOLVED-M0.6** (D82) |
+| U14 | Optional parameters / overloading revisit | current rejections vs adoption | keep rejections | **RESOLVED-M0.6** (D83; D23/D24 stand) |
+| U15 | Explicit lifetime annotations / lifetime parameters | inferred-only vs written lifetimes | inferred-only for 1.0 | **RESOLVED-M0.6** (D75) |
+| U16 | Raw-pointer API surface for `unsafe` (exact prelude functions, `RawPtr[T]` ops) | provisional (§9) vs fixed API | fixed API | **RESOLVED-M0.6** (D76) |
+| U17 | `capability` keyword surface (named capability declarations? a capability type keyword?) | keep reserved vs adopt a declaration form | keep reserved; not adopted | **RESOLVED-M0.6** (D77) |
+| U18 | Policy language beyond literal constraints (wildcards, port ranges, time-bounded grants, delegation syntax) | literals only vs richer constraints | literal-only for 1.0 | **RESOLVED-M0.6** (D78) |
 | U19 | Bytecode opcode table and exact `.tbc` byte layout | — | fixed in M4 with the VM and its tests; M0.5 fixes the encoding rules only (D58/D59) | OPEN → M4 |
 | U20 | `rtlib` API shape (native/VM shared runtime library) | — | fixed in M4/M6; M0.5 fixes its responsibilities | OPEN → M4/M6 |
 | U21 | Tail-call optimization / deep-recursion handling | no TCO in v1 vs guaranteed TCO | keep frame growth + depth limit for v1; revisit if the depth limit bites in practice | OPEN → M4 (perf review) |
@@ -533,18 +552,18 @@ Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist
 
 - Declaration: `record Box[T] do … end`, `enum Option[T] do … end`, `fn pick[T, U](a: T, b: U) -> T do … end` — type parameters are square-bracketed, comma-separated identifiers (D9). Angle brackets are not part of the language (enforced by `invalid_generic_angle_brackets.tds`).
 - Application: type positions take `type_args` — `Box[Int32]`, `Map[Text, List[Int32]]`, `Result[Bool, Text]`. Expression positions admit the same shape via index suffix: `Box[Int32](value: 7)`, `map_pair[Int32, Text](…)`. Grammar alone cannot distinguish `a[i, j]` (multi-index) from `f[T, U]` (type application); the split is an M0.2 typing decision.
-- Bounds/constraints (`where` clauses, trait bounds): **not in M0.1** — they depend on `trait` (reserved, M0.2). Listed as future grammar surface; no tokens reserved beyond `trait`/`impl` themselves.
+- Bounds/constraints (`where` clauses, trait bounds): **not adopted** for 1.0 — they depend on `trait` (reserved). Listed as future grammar surface; no tokens reserved beyond `trait`/`impl` themselves.
 - Variance, phantom parameters, defaults for type parameters: **deferred to M0.2/M0.6**.
 
 ## 14. Error-handling syntax (M0.1 surface)
 
 TideScript has no exceptions and no `try`/`catch`/`throw` in M0.1. The error-handling surface is value-based, per the brief's Option/Result requirements:
 
-- `Option[T]` — presence/absence. Absent value: the `none` literal keyword (D13). Present value: `Option.some(x)` (qualified constructor; form revisited at M0.2, U3).
+- `Option[T]` — presence/absence. Absent value: the `none` literal keyword (D13). Present value: `Option.some(x)` (qualified constructor; form revisited at M0.2, U3). The qualified spelling `Option.none` is **not** valid syntax: `none` is a keyword literal, and the prelude-declared type's variant cannot be written with `case none;` by user source (M0.6 review finding).
 - `Result[T, E]` — success/failure with an error payload; type position only in M0.1 (construction forms are an M0.2 decision, U3).
 - `expr?` — postfix propagation operator, grammar-reserved now so M0.2 cannot reshape postfix syntax. Its exact behavior on `none`/error (return, halt, convert) is an **M0.2** semantic decision.
-- `match` on enum/Option/Result variants — **reserved keyword, no M0.1 production** (enforced by `invalid_match_reserved.tds`); specified in M0.2 together with patterns.
-- No panics/aborts exist in the grammar. If M0.3/M0.5 need an unrecoverable-halt construct, it will be a new, explicitly documented decision — none is reserved today.
+- `match` on enum/Option/Result variants — **reserved keyword, no production** (enforced by `invalid_match_reserved.tds`). Pattern matching is **not adopted** for 1.0 (D84): Option/Result are consumed with `?` plus stdlib helpers; the keyword stays reserved so user code cannot depend on it, and a later language revision may still adopt it.
+- No panics/aborts exist in the grammar. Unrecoverable runtime failure is a **trap** (M0.5, D62): it unwinds deterministically, reports a stable code, and terminates the program — it is not a user-visible language construct, so no new keyword is needed.
 
 Where EBNF cannot express the restrictions: `?` is only meaningful on `Option`/`Result`-typed expressions; `none`'s type is polymorphic; both are typing rules (M0.2), not grammar rules.
 
