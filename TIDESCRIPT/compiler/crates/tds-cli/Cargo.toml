@@ -1,0 +1,16 @@
+[package]
+name = "tds-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The `tide` command-line interface (TideScript) — M1: lexer only"
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "tide"
+path = "src/main.rs"
+
+[dependencies]
+tds-lexer = { path = "../tds-lexer" }

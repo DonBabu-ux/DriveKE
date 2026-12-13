@@ -1,0 +1,11 @@
+[package]
+name = "tds-lexer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "TideScript lexer — implements specification/SYNTAX.md §8 (M1)"
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]

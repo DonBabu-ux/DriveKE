@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Last updated** | 2026-12-13 |
-| **Overall status** | M0 (specification) **complete as design** — M0.1–M0.6 finished and consolidated; **M1 is unblocked only by user approval of the M0.6 review** |
-| **Hard gate** | No compiler implementation starts before M0.6 review approval |
+| **Overall status** | **M0 (specification) complete as design** and **approved by the user (2026-12-13)**; **M1 (compiler foundation) complete — implemented and tested**; **M2 (parser & AST) is next** |
+| **Hard gate** | M0.6 review approval was required before M1 and was given on 2026-12-13 |
 
 Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPLEMENTED → TESTED → VERIFIED. A milestone is **COMPLETE (design)** when its specification documents are finished and cross-checked; it is **IMPLEMENTED** only when real code exists with tests.
 
@@ -19,7 +19,7 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 | M0.3 | Memory model | **COMPLETE (design)** 2026-12-13 | `specification/MEMORY_MODEL.md` (three allocation tiers D33, structural Copy D34, moves D35, borrows D36, lifetimes D42, deterministic drop + `defer` D37, shared/refcount D40, tracing GC D40, arenas D38, unsafe blocks+`unsafe fn` D39, no implicit clone D41, diagnostics TDS-B0001…10); grammar grew `unsafe fn`, `defer`, `arena`, `&`/`&mut`, `shared`/`managed`; keywords 39+6; suites **14/14** and **36/36** |
 | M0.4 | Security model | **COMPLETE (design)** 2026-12-13 | `specification/SECURITY_MODEL.md` (threat model + principles, policy-vs-grant D43, `Capability[K]` handles D44, closed kind taxonomy D45, point-of-use verification + instant revocation D46, no existence oracle D47, `Secret[T]` + zeroization + diagnostics hygiene D48, implicit-unsafe `foreign fn` D49, OS-CSPRNG-only + vetted crypto libs D50, VM/native parity with platform-limitation table D51, effect system D52, host-owned auth interfaces D53, sandbox boundaries, diagnostics TDS-S0001…10); grammar grew `effect` clauses and `foreign fn … from "…"`; keywords 42+5; suites **15/15** and **40/40** |
 | M0.5 | Execution model | **COMPLETE (design)** 2026-12-13 | `specification/EXECUTION_MODEL.md` (shared front end + typed IR D54/D55, monomorphized generics D56, stack-machine VM D57, `.tbc` container with versioning + content hash D58, instruction encoding D59, 16-byte tagged value slots D60, frames/closures D61, trap unwinding with destructors D62, deterministic insertion-order iteration D63, strict IEEE-754 D64, runtime memory/capability/sandbox/secret/FFI duties D65–D67, observability hooks D68, LLVM-IR native backend AOT-only D69, VM↔native parity contract D70, sandbox parity/fallback D71, runtime diagnostics TDS-R0001…12); **new** `tests/spec/check_spec_consistency.py` (decision/question/diagnostic/link/keyword consistency, executed) |
-| M0.6 | Specification review & consolidation | **COMPLETE (design)** 2026-12-13 — **awaiting user approval (gates M1)** | `specification/LANGUAGE_SPEC.md` rewritten as the **consolidated specification** (normative hierarchy, program/lexical/declaration summaries, frozen keyword registry, precedence, type/memory/security/execution summaries, diagnostics index, decision index D1–D85, open-question summary, change control, explicit not-implemented list); new `tests/spec/check_doc_examples.py` (every `tds` block in the docs checked against the grammar — found and fixed **3 example defects**); manual contradiction review fixed **10** cross-document defects (CF-1…CF-10); **D72–D85** close U6, U8, U9, U11–U18; suites **15/15**, **43/43**, consistency **all pass**, doc examples **all pass** |
+| M0.6 | Specification review & consolidation | **COMPLETE (design)** 2026-12-13 — **approved by the user 2026-12-13 (this approved M1)** | `specification/LANGUAGE_SPEC.md` rewritten as the **consolidated specification** (normative hierarchy, program/lexical/declaration summaries, frozen keyword registry, precedence, type/memory/security/execution summaries, diagnostics index, decision index D1–D85, open-question summary, change control, explicit not-implemented list); new `tests/spec/check_doc_examples.py` (every `tds` block in the docs checked against the grammar — found and fixed **3 example defects**); manual contradiction review fixed **10** cross-document defects (CF-1…CF-10); **D72–D85** close U6, U8, U9, U11–U18; suites **15/15**, **43/43**, consistency **all pass**, doc examples **all pass** |
 
 ### M0.6 completion notes
 
@@ -28,7 +28,7 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 - Findings: **3 documentation examples** did not match the grammar (EX-1…EX-3) and **10 cross-document contradictions/staleness defects** (CF-1…CF-10) — all fixed and re-verified. No prototype defect was found; in every case the documents were the side that was wrong.
 - M0.6 closed **D72–D85** and therefore U6, U8, U9, U11–U18. Outstanding: **U19–U21** (M4/M6).
 - The most consequential review choice is **D84**: `match`/pattern matching is deferred (not adopted for 1.0) — `?` plus stdlib helpers carry Option/Result for now, and the `match` keyword stays reserved so user code cannot depend on it. This is flagged for the user's review.
-- **M1 remains blocked until the user approves this review** (brief §12). See `REPORTS/M0.6-SPECIFICATION-REVIEW-REPORT.md`.
+- **M1 was blocked until the user approved this review** (brief §12). The user approved it on **2026-12-13**, which authorized M1; M1 is now complete — see the M1 section below and `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md`.
 
 ### M0.5 completion notes
 
@@ -55,18 +55,24 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 
 ---
 
-## M1 — Compiler foundation (Rust) — BLOCKED by M0.6
+## M1 — Compiler foundation (Rust) — **COMPLETE (implemented + tested) 2026-12-13**
 
-- Rust workspace under `compiler/` (crate names to be decided then; CLI binary `tide`).
-- Lexer with honest diagnostics, full conformance tests for every token rule in `SYNTAX.md` §8.
-- Keyword freeze happens here — U8 (concurrency keywords) must be resolved in M0.6 first.
-- `.tds` file discovery; `tide.toml` project layout definition.
+Authorized by the user's M0.6 review approval (2026-12-13).
 
-## M2 — Parser & AST
+- **Rust workspace under `compiler/`** — crates `tds-lexer` and `tds-cli` (binary `tide`); **no external dependencies** (`std` only).
+- **Lexer** implementing `SYNTAX.md` §8 exactly: ASCII identifiers (D80), the frozen keyword registry (42 active + 5 reserved), decimal/hex/binary/octal/float literals with `_` separators and no type suffixes, text/char literals with the full escape set, `//`/`///`/nested `/* */` comments, maximal-munch operators and punctuation, byte-accurate spans, and the new `TDS-L0001`…`TDS-L0009` diagnostic family.
+- **Keyword freeze** — 42 active + 5 reserved, bound by test to `SYNTAX.md` *and* to the Python prototype so the two cannot drift.
+- **`.tds` discovery** and the **`tide.toml` manifest reader** (format specified in `specification/TOOLCHAIN.md`).
+- **`tide` CLI** on the D85 surface: `check` (lexical check) and `emit tokens` work; `build`/`run`/`test`/`fmt`/`doc` exist but refuse to run and name their milestone.
+- **Tests: 51/51 pass** (19 lexer unit + 14 lexer conformance + 8 CLI unit + 10 CLI end-to-end). Six real defects were found and fixed by these tests — see `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md` §2.
+- **Still not implemented:** parser, AST, type/borrow/capability/effect checking, bytecode, VM, runtime, native backend, `tpm`, formatter, doc generator, LSP. **No TideScript program has ever been executed.**
+
+## M2 — Parser & AST — **NEXT**
 
 - Rust parser implementing `GRAMMAR.ebnf` 1:1; AST node per production.
 - The Python harness is retired/archived here; its positive+negative cases migrate into `tests/conformance/` as Rust tests.
 - Lossless-ish token/AST spans for editor tooling later.
+- `tide check` grows from a lexical check into a syntax check; the new `TDS-P` diagnostic family is defined here.
 
 ## M3 — Semantic analysis & type checking (spec: M0.2 feeds this)
 

@@ -2,25 +2,30 @@
 
 | | |
 |---|---|
-| **Status** | RECOMMENDATION — design guidance, nothing here is implemented |
-| **Milestone** | M0.1 (Prompt 2 §7) |
+| **Status** | RECOMMENDATION — design guidance. §1's lexer categories are **IMPLEMENTED** in M1 (see `specification/TOOLCHAIN.md`); everything else remains unimplemented design |
+| **Milestone** | M0.1 (Prompt 2 §7); lexer categories realised in M1 |
 | **Audience** | The M1 Rust implementation |
 
-The grammar in [`GRAMMAR.ebnf`](GRAMMAR.ebnf) was written to be directly implementable. This file records the implementation recommendations that follow from its structure. **None of this exists as code yet**; the only running artifact is the throwaway Python parser prototype in `tests/grammar/` (a specification-verification tool, not the compiler). Claims of IMPLEMENTED/TESTED status are reserved for the Rust pipeline (M1+).
+The grammar in [`GRAMMAR.ebnf`](GRAMMAR.ebnf) was written to be directly implementable. This file records the implementation recommendations that follow from its structure. **Nothing beyond §1's lexer categories exists as code yet**; the only other running artifact is the throwaway Python parser prototype in `tests/grammar/` (a specification-verification tool, not the compiler). Claims of IMPLEMENTED/TESTED status are reserved for the Rust pipeline (M1+).
 
 ## 1. Lexer token categories
 
-| Category | Members | Notes |
-|---|---|---|
-| Keywords | 34 active + 8 reserved (SYNTAX.md §2) | fixed string table; reserved words must lex as keywords so misuse is a *syntax* error |
-| Identifiers | `[A-Za-z_][A-Za-z0-9_]*` | ASCII-only in M0.1 (U9) |
-| Integer literals | dec / `0x` / `0b` / `0o`, `_` separators | separator rule (L3) enforced in the lexer, not the parser |
-| Float literals | `1.5`, `1e3`, `1_000.5` | digit on both sides of `.` (L4); no type suffixes (D15) |
-| Text / Char literals | `"`…"`, `'…'` | escape validation (`\n \t \r \0 \\ \" \' \u{…}`) in the lexer |
-| Operators | 16 multi-char + 17 single-char | maximal munch, longest-first table |
-| Punctuation | `; , . ( ) [ ] :` | one meaning per symbol |
-| Trivia | whitespace, `//`, `///`, nested `/* */` | skipped, but doc comments must be *retained* (flagged) for M5 documentation tooling |
-| EOF | — | sentinel token |
+The counts below are the **frozen** inventories of the M0.6 specification.
+They are checked mechanically against `specification/SYNTAX.md` by the Rust
+test `compiler/crates/tds-lexer/tests/lexer_conformance.rs`, so this table
+cannot silently drift away from the specification.
+
+| Category | Members | Notes | Status |
+|---|---|---|---|
+| Keywords | 42 active + 5 reserved (SYNTAX.md §2) | fixed string table; reserved words must lex as keywords so misuse is a *syntax* error | **IMPLEMENTED** (M1) |
+| Identifiers | `[A-Za-z_][A-Za-z0-9_]*` | ASCII-only for 1.0 (D80) | **IMPLEMENTED** (M1) |
+| Integer literals | dec / `0x` / `0b` / `0o`, `_` separators | separator rule (L3) enforced in the lexer, not the parser | **IMPLEMENTED** (M1) |
+| Float literals | `1.5`, `1e3`, `1_000.5` | digit on both sides of `.` (L4); no type suffixes (D15); `..`/`..=` are range operators, not floats | **IMPLEMENTED** (M1) |
+| Text / Char literals | `"`…"`, `'…'` | escape validation (`\n \t \r \0 \\ \" \' \u{…}`) in the lexer | **IMPLEMENTED** (M1) |
+| Operators | 15 multi-char + 12 single-char | maximal munch, longest-first table | **IMPLEMENTED** (M1) |
+| Punctuation | `; , . ( ) [ ] :` | one meaning per symbol (SYNTAX.md §15) | **IMPLEMENTED** (M1) |
+| Trivia | whitespace, `//`, `///`, nested `/* */` | skipped, but doc comments must be *retained* (flagged) for M5 documentation tooling | **IMPLEMENTED** (M1) |
+| EOF | — | sentinel token | **IMPLEMENTED** (M1) |
 
 Recommendation: a zero-copy lexer over `&[u8]`/`&str` producing `Token { kind, text, span }`; keyword lookup via a perfect-hash or match on length+prefix.
 

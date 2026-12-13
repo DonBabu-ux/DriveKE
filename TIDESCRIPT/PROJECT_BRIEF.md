@@ -831,3 +831,25 @@ Don't let the AI skip ahead. Each milestone should leave real, reviewable files 
 ### Review approval — 2026-12-13 (record)
 
 The user reviewed the completed M0.1 design (see `REPORTS/M0.1-COMPLETION-REPORT.md`) and directed: **"Proceed with the second"** — i.e., begin **M0.2 — Type System**, the second milestone in the fixed sequence (M0.1 → M0.2 → M0.3 → M0.4 → M0.5). No requirements were revised by this message; it records review approval of M0.1 and authorization to start M0.2 only.
+
+---
+
+### Review approval — 2026-12-13 (record): M0.6 specification review APPROVED, M1 authorized
+
+The M0 specification phase (M0.1 grammar, M0.2 types, M0.3 memory, M0.4 security, M0.5 execution, M0.6 review & consolidation) was completed and presented for review. The user reviewed the consolidated specification (`specification/LANGUAGE_SPEC.md`) and the M0.6 review report (`REPORTS/M0.6-SPECIFICATION-REVIEW-REPORT.md`) and selected:
+
+> **"Approve M0 → start M1"**
+
+This record states what that approval means and what it does not change.
+
+**Approved as written** (no requirement was revised by this message):
+
+- The consolidated M0 specification as presented: decisions **D1–D85**, the frozen keyword registry (**42 active + 5 reserved**), the diagnostics catalogs, and the grammar `specification/GRAMMAR.ebnf`.
+- The three review choices flagged for the user's attention were approved as they stand: **D84** (`match` / pattern matching is not adopted for 1.0; the keyword stays reserved), **D74** (concurrency syntax is not reserved and not designed for 1.0), **D82** (no collection-literal syntax for 1.0).
+- Open questions **U19** (opcode table / `.tbc` layout), **U20** (`rtlib` API) and **U21** (tail-call policy) remain open, targeted at M4/M6.
+
+**Authorized:** starting **M1 — compiler foundation (Rust)**. The M0.6 gate in §12 ("Do not start M1 compiler implementation until M0 is reviewed and approved") is satisfied by this approval.
+
+**Still prohibited:** no milestone may be skipped; no language syntax may change without a new decision number, a prototype update, and a conformance case (§11 rule 6); nothing may be pushed, published, or deployed without explicit permission (§11 rule 11); and design must never be presented as implementation (§11 rules 1–5).
+
+**M1 scope as authorized and as implemented** (see `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md`): the Rust workspace, the lexer implementing `SYNTAX.md` §8, the keyword freeze, `.tds` discovery, the `tide.toml` manifest reader, and the fixed `tide` CLI surface. **No TideScript program has been executed**; the parser (M2) and everything after it are not started.

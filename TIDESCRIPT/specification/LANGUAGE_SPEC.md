@@ -247,19 +247,20 @@ TideScript is **not** a renamed Python, Rust, Go, Java, or JavaScript. Its ident
 | Syntax conformance corpus | `python3 tests/conformance/syntax/run_conformance.py` | **43/43 pass** (17 valid, 26 invalid) | token streams are accepted/rejected exactly as the grammar requires |
 | Specification consistency | `python3 tests/spec/check_spec_consistency.py` | **all checks pass** (D1–D85, U1–U21, 48 diagnostic codes, 42+5 keywords, links) | the documents agree with each other and with the parser prototype's keyword sets |
 | Documentation examples | `python3 tests/spec/check_doc_examples.py` | **all examples behave as documented** (22 blocks, 1 conceptual skip) | every `tds` block in the documents matches the grammar |
+| Rust lexer + CLI tests (M1) | `cd compiler && cargo test` | **51/51 pass** (19 lexer unit + 14 lexer conformance + 8 CLI unit + 10 CLI end-to-end) | the Rust lexer implements SYNTAX.md §8 exactly, and the `tide` binary behaves as specified in `TOOLCHAIN.md` |
 
-None of these execute a TideScript program. **Nothing is implemented**; see §17.
+None of these execute a TideScript program. **Nothing beyond the lexer is implemented**; see §17.
 
 ---
 
 ## 17. What is NOT implemented (explicit list)
 
-- No lexer, parser, or AST in Rust (the Python prototype is a throwaway design tool).
+- A Rust **lexer** exists (M1, tested). There is still **no parser and no AST in Rust** — the Python prototype is a throwaway design tool, retired in M2.
 - No name resolution, type checker, inference engine, or `as`-conversion checking.
 - No borrow checker, move tracking, refcounting, collector, arenas, or drop machinery.
 - No capability checker, effect checker, secret store, sandbox, crypto binding, or FFI marshalling.
 - No bytecode emitter, VM, runtime library, native backend, or linker.
-- No `tide` CLI, `tpm`, `tide.toml` tooling, LSP server, formatter, debugger, or documentation generator.
+- The `tide` CLI exists but only lexes (`check`, `emit tokens`); `build`, `run`, `test`, `fmt`, and `doc` are **not implemented** and say so. There is no `tpm` package manager, LSP server, formatter, debugger, or documentation generator.
 - No executed TideScript program has ever existed.
 
-Implementation begins at **M1**, and only after the M0.6 review is approved.
+Implementation began at **M1** after the user approved the M0.6 review (2026-12-13). M1 delivers the lexer and the toolchain foundation only.

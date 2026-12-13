@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# Rust build output (M1: `cargo build` artifacts)
+compiler/target/
+**/*.rs.bk
