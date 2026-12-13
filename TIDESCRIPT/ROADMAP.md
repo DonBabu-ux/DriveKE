@@ -36,7 +36,7 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 - M0.5 introduced **no new language syntax**; the grammar, keyword registry (42 active + 5 reserved), and conformance corpus are unchanged by this milestone.
 - Added `tests/spec/check_spec_consistency.py` — a real, executed specification-consistency test (decision IDs, open-question IDs, diagnostic-code catalogs, Markdown links, keyword registry ↔ parser prototype). It found and fixed two wrong runtime-code references in the new document before the milestone was closed.
 - Suite results after this milestone: prototype **15/15**, conformance **40/40**, spec consistency **all checks passed** (plus a negative control proving the checker fails on injected errors).
-- See `REPORTS/M0.5-COMPLETION-REPORT.md`. M0.6 (consolidation & review) is next and gates M1.
+- See `REPORTS/M0.5-COMPLETION-REPORT.md`. M0.6 (consolidation & review) was completed on 2026-12-13 and gates M1.
 
 ### M0.2 completion notes
 
