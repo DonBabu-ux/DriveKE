@@ -67,6 +67,14 @@ unit  bring  const  var  fn  do  end  give  when  otherwise
 | `arena` | memory region block: `arena do … end` |
 | `mut` | exclusive-borrow marker: `&mut e` |
 
+**RESOLVED-M0.4 — security keywords** (activated with the M0.4 security model; see [`SECURITY_MODEL.md`](SECURITY_MODEL.md) §12):
+
+| Keyword | Role |
+|---|---|
+| `effect` | declares the security effects a function requires: `fn f(…) -> T effect filesystem.read do … end` |
+| `foreign` | declares a native function without a body: `foreign fn c_puts(t: Text) -> Int32;` |
+| `from` | names the native library a `foreign fn` links against: `from "libc"` |
+
 **RESERVED-M0.1** (keyword locked, **no grammar production yet** — using one of these as an identifier is a syntax error, and no code can depend on their eventual meaning):
 
 | Keyword | Reserved for | Owner milestone |
@@ -74,9 +82,9 @@ unit  bring  const  var  fn  do  end  give  when  otherwise
 | `match` | pattern matching on enums/Option/Result | M0.2/M0.6 |
 | `trait` `impl` | polymorphism / shared behavior | M0.2 |
 | `self` | explicit receiver, should one ever be required | M0.2/M0.3 |
-| `capability` `effect` | first-class capabilities and the effect system | M0.4 |
+| `capability` | first-class capability syntax, once the runtime capability API is fixed (U17) | M0.6 |
 
-Count: **39 active keywords, 6 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§8.6). This keeps the keyword registry small and stable.
+Count: **42 active keywords, 5 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§8.6). This keeps the keyword registry small and stable.
 
 ---
 
@@ -140,6 +148,7 @@ var counter: Int32 := 0;               // mutable binding
 - Parameters are immutable bindings by default; mutability of parameters is an M0.3 (memory model) decision.
 - A function's last statement need not be `give`; falling off the end is a typing question (M0.2). `give;` (no expression) is legal grammar-wise and will mean "return the `Void` value" once M0.2 fixes Void's value semantics.
 - No `main` magic at the grammar level. Convention: the entry point is `fn main` in unit `app.main`; enforcement arrives with the compiler (M1+).
+- **Effect clause (D52, M0.4):** `fn f(…) -> T effect filesystem.read, network.connect do … end` declares the security effects a function requires; it sits after the optional return type and before `do`. `foreign fn` declarations (D49) carry the effect `ffi.call` implicitly. Semantics in [`SECURITY_MODEL.md`](SECURITY_MODEL.md) §4.
 
 ### 5.3 Type aliases
 
@@ -446,6 +455,17 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D40 | Managed tier = tracing mark-and-sweep, precise roots, non-moving; nondeterministic destruction; `shared` cycles leak | cycles must be collectable; honesty about timing | RESOLVED-M0.3 → MEMORY_MODEL.md §7 |
 | D41 | No implicit clone; user-defined `clone` required | avoids hidden cost and surprise aliasing | RESOLVED-M0.3 → MEMORY_MODEL.md §2 |
 | D42 | Lifetimes inferred; no lifetime annotations yet (U15) | simplest complete model for now | RESOLVED-M0.3 → MEMORY_MODEL.md §4 |
+| D43 | `effective = host_grant ∩ unit_policy`; a `security` block declares intent and grants nothing | brief §6B: declaration ≠ OS grant | RESOLVED-M0.4 → [`SECURITY_MODEL.md`](SECURITY_MODEL.md) §3.1 |
+| D44 | Capabilities are runtime values of type `Capability[K]` — Copy handles over shared authority records | passing/delegation/revocation without a new ownership model | RESOLVED-M0.4 → SECURITY_MODEL.md §3.2 |
+| D45 | Closed taxonomy of capability kinds (filesystem/network/clock/random/secret/env/process/ffi) | a closed set is auditable | RESOLVED-M0.4 → SECURITY_MODEL.md §3.2 |
+| D46 | Capabilities verified at the point of use; revocation invalidates every copy immediately | no stale-authority window | RESOLVED-M0.4 → SECURITY_MODEL.md §3.3 |
+| D47 | Denials must not reveal resource existence | avoid an existence oracle | RESOLVED-M0.4 → SECURITY_MODEL.md §3.4 |
+| D48 | Secrets: `Secret[T]`, explicit `reveal`, zeroization on drop, never in diagnostics | least surprise + hygiene | RESOLVED-M0.4 → SECURITY_MODEL.md §5 |
+| D49 | Every `foreign fn` is implicitly unsafe, unit-level only, effect `ffi.call` | no safe FFI; explicit boundary | RESOLVED-M0.4 → SECURITY_MODEL.md §8 |
+| D50 | OS CSPRNG only for randomness; crypto exclusively via vetted libraries (RustCrypto) | brief §6: never invent custom cryptographic algorithms | RESOLVED-M0.4 → SECURITY_MODEL.md §6 |
+| D51 | Native backend must preserve sandbox guarantees or document the gap per platform; untrusted code falls back to the VM | brief §6C honesty requirement | RESOLVED-M0.4 → SECURITY_MODEL.md §9 |
+| D52 | Effect system: inferred effect sets + explicit `effect` lists; policy checked statically, grant checked at runtime | makes security-relevant operations auditable | RESOLVED-M0.4 → SECURITY_MODEL.md §4 |
+| D53 | Authentication/authorization are host/library responsibilities; the language defines interfaces only | no built-in identity system in a systems language | RESOLVED-M0.4 → SECURITY_MODEL.md §7 |
 
 ---
 
@@ -471,6 +491,8 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 | U14 | Optional parameters / overloading revisit | current rejections vs adoption | keep rejections unless M0.6 shows real need | OPEN (rejections stand, D23/D24) → M0.6 |
 | U15 | Explicit lifetime annotations / lifetime parameters | inferred-only vs written lifetimes | keep inferred-only for now; adding them later is a grammar change, so decide before M1 keyword freeze | OPEN → M0.6 gate |
 | U16 | Raw-pointer API surface for `unsafe` (exact prelude functions, `RawPtr[T]` ops) | provisional (§9) vs fixed API | fix the API at M0.6 review, before the Rust unsafe layer is written | OPEN → M0.6 |
+| U17 | `capability` keyword surface (named capability declarations? a capability type keyword?) | keep reserved vs adopt a declaration form | decide with the runtime capability API; the M0.4 model uses `Capability[K]` + `request`/`verify`/`revoke` | OPEN → M0.6 |
+| U18 | Policy language beyond literal constraints (wildcards, port ranges, time-bounded grants, delegation syntax) | literals only vs richer constraints | keep literals for M0.5; richer forms need a policy grammar | OPEN → M0.6 |
 
 ---
 
@@ -480,7 +502,7 @@ Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist
 
 - Type rules, inference, generics checking, conversions, `Option`/`Result` semantics → **M0.2**, now specified in [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) (design only — nothing is enforced yet).
 - Ownership, borrowing, lifetimes, managed memory, `unsafe`, destruction → **M0.3**, now specified in [`MEMORY_MODEL.md`](MEMORY_MODEL.md) (design only — no borrow checker, collector, or drop machinery exists).
-- Capability granting/verification, effect system, sandboxing, FFI security → **M0.4** (`SECURITY_MODEL.md`, not yet written).
+- Capability granting/verification, effect system, sandboxing, FFI security → **M0.4**, now specified in [`SECURITY_MODEL.md`](SECURITY_MODEL.md) (design only — no capability checker, effect checker, sandbox, or secret store exists).
 - Bytecode, VM behavior, native backend → **M0.5** (`EXECUTION_MODEL.md`, not yet written).
 - Any running compiler, any executed program, any editor feature → **M1+**, gated on M0.6 review approval.
 

@@ -1,0 +1,5 @@
+// EXPECT: PARSE FAILURE
+// D49: a foreign declaration has no body and must end with ';'.
+unit app.bad_foreign;
+
+foreign fn c_puts(text: Text) -> Int32 from "libc"

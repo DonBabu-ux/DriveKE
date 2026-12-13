@@ -6,7 +6,7 @@
 python3 tests/conformance/syntax/run_conformance.py     # from TIDESCRIPT/
 ```
 
-Latest actual result (2026-12-13): **36/36 pass** (15 valid, 21 invalid).
+Latest actual result (2026-12-13): **40/40 pass** (16 valid, 24 invalid).
 
 ## What this corpus is
 
@@ -36,9 +36,11 @@ PASS = the token stream was accepted/rejected exactly as the grammar requires. I
 
 **M0.3 memory-model cases:** `valid_memory_allocation_borrows` (shared/managed prefixes, `&e`/`&mut e`), `valid_defer_arena_unsafe` (`defer`, `arena`, `unsafe fn`, unsafe block); `invalid_borrow_missing_operand`, `invalid_alloc_missing_target`, `invalid_defer_missing_end`, `invalid_unsafe_fn_missing_name`.
 
+**M0.4 security-model cases:** `valid_effects_foreign` (effect declaration lists, `foreign fn … from "libc"`, capability calls, unsafe block around a foreign call); `invalid_effect_missing_name`, `invalid_foreign_missing_semicolon`, `invalid_foreign_in_record`.
+
 ## Related suites
 
-- `tests/grammar/` — the parser prototype and its own positive/negative regression set (13/13). The prototype is shared by this runner.
+- `tests/grammar/` — the parser prototype and its own positive/negative regression set (15/15). The prototype is shared by this runner.
 - `examples/` — illustrative programs, also grammar-checked by the harness.
 
-Semantic conformance (types, ownership, capabilities) is future work: those suites can only exist after M0.2–M0.4 specify the rules and M1+ implements them.
+Semantic conformance (types, ownership, capabilities) is future work: M0.2–M0.4 now specify those rules, but the suites can only exist after M1+ implements the checkers.

@@ -1,0 +1,37 @@
+// EXPECT: PARSE SUCCESS
+// M0.4 security surface: effect declarations (D52), foreign function
+// declarations with `from` (D49), capability/secret calls, and an
+// `unsafe` block around the foreign call.
+unit app.valid_effects;
+
+security application do
+    default deny;
+    allow filesystem.read path "./data/";
+    allow network.connect host "api.example.com" port 443;
+end
+
+foreign fn c_puts(text: Text) -> Int32 from "libc";
+foreign fn memset(buf: RawPtr[UInt8], value: Int32, count: Int64) -> RawPtr[UInt8];
+
+fn read_file(path: Text) -> Text effect filesystem.read do
+    give filesystem.read_text(path);
+end
+
+fn call_api(url: Text, timeout: Int64) -> Text effect network.connect do
+    give network.get(url);
+end
+
+fn both() -> Text effect filesystem.read, network.connect do
+    give "x";
+end
+
+fn main() -> Void do
+    var body := read_file("./data/a.txt");
+    var api := call_api("https://api.example.com", 1000);
+    var cap := request(FilesystemRead, path: "./data/");
+    var ok := verify(cap, filesystem.read);
+    revoke(cap);
+    unsafe do
+        c_puts(body);
+    end
+end

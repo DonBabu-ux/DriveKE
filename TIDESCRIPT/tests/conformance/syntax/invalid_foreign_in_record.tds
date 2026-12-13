@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D49: foreign declarations are unit-level only — a record body accepts
+// fields and methods, not foreign functions.
+unit app.bad_foreign_scope;
+
+record Wrapper do
+    foreign fn c_puts(text: Text) -> Int32 from "libc";
+end

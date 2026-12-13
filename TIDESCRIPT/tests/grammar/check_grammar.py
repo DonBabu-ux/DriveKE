@@ -38,10 +38,11 @@ ACTIVE_KEYWORDS = {
     "record", "enum", "case", "type", "open",
     "security", "default", "allow", "deny", "unsafe",
     "managed", "shared", "defer", "arena", "mut",
+    "effect", "foreign", "from",
 }
 RESERVED_KEYWORDS = {
     "match", "trait", "impl", "self",
-    "capability", "effect",
+    "capability",
 }
 KEYWORDS = ACTIVE_KEYWORDS | RESERVED_KEYWORDS
 
@@ -436,6 +437,8 @@ class Parser:
             self.type_alias()
         elif w == "security":
             self.security_decl()
+        elif w == "foreign":
+            self.foreign_decl()
         else:
             self.err("expected a declaration (fn/const/var/record/enum/"
                      "type/security)")
@@ -468,7 +471,37 @@ class Parser:
         self.param_clause()
         if self.accept_op("->"):
             self.type_expr()
+        self.effect_list()
         self.fn_body()
+
+    def effect_list(self):
+        # D52: optional 'effect a.b, c.d' declaration list.
+        if not self.at_kw("effect"):
+            return
+        self.i += 1
+        self.effect_ref()
+        while self.accept_op(","):
+            self.effect_ref()
+
+    def effect_ref(self):
+        self.expect_ident("effect name")
+        while self.accept_op("."):
+            self.expect_ident("effect name")
+
+    def foreign_decl(self):
+        # D49: 'foreign fn name(params) [-> T] [from "lib"] ;'
+        self.expect_kw("foreign")
+        self.expect_kw("fn")
+        self.expect_ident("foreign function name")
+        self.param_clause()
+        if self.accept_op("->"):
+            self.type_expr()
+        if self.accept_kw("from"):
+            t = self.peek()
+            if t[0] != TEXT:
+                self.err("expected a string literal after 'from'")
+            self.i += 1
+        self.expect_op(";")
 
     def type_alias(self):
         # 'open' prefix (if any) is consumed by top_decl before dispatch
@@ -948,6 +981,7 @@ class Parser:
         self.param_clause()
         if self.accept_op("->"):
             self.type_expr()
+        self.effect_list()
         self.fn_body()
         return ("fn_literal",)
 

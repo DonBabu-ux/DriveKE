@@ -1,0 +1,7 @@
+// EXPECT: PARSE FAILURE
+// D52: an effect declaration needs at least one dotted effect name.
+unit app.bad_effect;
+
+fn f() -> Void effect do
+    give;
+end

@@ -1,0 +1,49 @@
+// Security surface (M0.4): policy declarations, effect declarations,
+// foreign (native) functions, capability handles, secrets.
+// Semantics live in specification/SECURITY_MODEL.md; syntax only here.
+
+unit app.effects;
+
+security application do
+    default deny;
+    allow filesystem.read path "./data/";
+    allow network.connect host "api.example.com" port 443;
+    allow random.bytes amount 32;
+    deny filesystem.write path "/";
+end
+
+// D49: every foreign fn is implicitly unsafe and carries effect ffi.call
+foreign fn c_puts(text: Text) -> Int32 from "libc";
+
+// D52: declared effects are asserted; the inferred set must be a subset
+fn load_settings(path: Text) -> Text effect filesystem.read do
+    give filesystem.read_text(path);
+end
+
+fn call_api(url: Text) -> Text effect network.connect do
+    give network.get(url);
+end
+
+fn token() -> Secret[Text] effect secret.read do
+    give secret.fetch("api-token");
+end
+
+fn main() -> Void do
+    var settings := load_settings("./data/settings.toml");
+    var body := call_api("https://api.example.com/v1/status");
+    var key := token();
+
+    // capability handles are runtime values; verified at the point of use
+    var reader := request(FilesystemRead, path: "./data/");
+    var allowed := verify(reader, filesystem.read);
+    revoke(reader);
+
+    // secrets never leak implicitly
+    var shown := redact(key);
+    var raw := reveal(key);
+
+    // foreign calls require an unsafe context
+    unsafe do
+        c_puts(shown);
+    end
+end

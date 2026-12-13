@@ -53,7 +53,7 @@ import_decl        = "bring" , dotted_identifier , [ "as" , identifier ] , ";" ;
 (* ============================ 2. TOP-LEVEL ITEMS ========================= *)
 
 top_decl           = fn_decl | const_decl | var_decl | record_decl |
-                     enum_decl | type_alias | security_decl ;
+                     enum_decl | type_alias | security_decl | foreign_decl ;
 
 visibility         = [ "open" ] ;
 
@@ -71,7 +71,12 @@ var_decl           = visibility , "var" , identifier , ":" , type_expr ,
 
 fn_decl            = visibility , [ "unsafe" ] , "fn" , identifier , [ type_params ] ,
                      "(" , [ param_list ] , ")" , [ "->" , type_expr ] ,
-                     fn_body ;
+                     [ effect_list ] , fn_body ;
+
+(* D52: an explicit list of the security effects a function requires.
+   The inferred effect set must be a subset of the declared list. *)
+effect_list        = "effect" , effect_ref , { "," , effect_ref } ;
+effect_ref         = identifier , { "." , identifier } ;
 
 (* D39: an "unsafe fn" may be called only from an unsafe context
    (semantic rule, TDS-B0007). *)
@@ -123,6 +128,12 @@ named_payload      = identifier , ":" , type_expr ;
 
 security_decl      = "security" , identifier , "do" , { security_clause } ,
                      "end" ;
+
+(* D49: a foreign (native) function declaration — no body. Every
+   foreign fn is implicitly unsafe and carries the effect `ffi.call`;
+   `from "..."` names the native library to link. *)
+foreign_decl       = "foreign" , "fn" , identifier , "(" , [ param_list ] , ")" ,
+                     [ "->" , type_expr ] , [ "from" , text_literal ] , ";" ;
 
 security_clause    = default_clause | permission_clause ;
 
@@ -297,7 +308,7 @@ array_literal      = "[" , [ expression , { "," , expression } , [ "," ] ] ,
 (* Anonymous function (closure) literal. No name, no type parameters in
    M0.1; capture semantics are an M0.3 (memory model) decision. *)
 fn_literal         = "fn" , "(" , [ param_list ] , ")" ,
-                     [ "->" , type_expr ] , fn_body ;
+                     [ "->" , type_expr ] , [ effect_list ] , fn_body ;
 
 unit_literal       = "(" , ")" ;
 paren_expr         = "(" , expression , ")" ;
