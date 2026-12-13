@@ -1,0 +1,25 @@
+// EXPECT: PARSE SUCCESS
+// M0.3 scoped constructs: `defer` cleanup (D37), `arena` regions (D38),
+// `unsafe` blocks and `unsafe fn` declarations (D39).
+unit app.mem_scopes;
+
+unsafe fn poke() -> Void do
+    give;
+end
+
+fn main() -> Void do
+    defer do
+        give;
+    end
+
+    arena do
+        var scratch: Int32 := 1;
+        defer do
+            scratch = 0;
+        end
+    end
+
+    unsafe do
+        poke();
+    end
+end

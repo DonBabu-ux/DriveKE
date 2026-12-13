@@ -8,7 +8,7 @@ This file indexes the specification set and records the status of each document.
 | [`SYNTAX.md`](SYNTAX.md) | Keyword registry, lexical rules, precedence, resolved decisions D1–D24, open questions U1–U14, generics + error-handling syntax | M0.1 | APPROVED (design) |
 | [`COMPILER_READINESS.md`](COMPILER_READINESS.md) | Lexer categories, parser architecture, AST sketch, spans, error recovery, diagnostics (recommendations) | M0.1 | RECOMMENDATION (not implemented) |
 | [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) | Type universe, identity/compatibility, literal typing, inference, per-construct checking, conversions + traps, Option/Result, generics, shadowing, diagnostics catalog | M0.2 | APPROVED (design) — nothing enforced |
-| `MEMORY_MODEL.md` | Ownership, borrowing, lifetimes, managed memory, unsafe, destruction | M0.3 | **NOT WRITTEN** |
+| [`MEMORY_MODEL.md`](MEMORY_MODEL.md) | Allocation tiers, ownership/moves, borrowing, lifetimes, shared & managed memory, GC strategy, arenas, unsafe, destruction | M0.3 | APPROVED (design) — nothing enforced |
 | `SECURITY_MODEL.md` | Capability semantics, effect system, secrets, sandboxing, FFI security | M0.4 | **NOT WRITTEN** |
 | `EXECUTION_MODEL.md` | Bytecode, VM behavior, runtime duties, native-backend architecture | M0.5 | **NOT WRITTEN** |
 

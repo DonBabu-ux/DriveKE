@@ -1,0 +1,60 @@
+// Memory-model surface (M0.3): ownership/moves, borrows, shared and
+// managed allocation, defer cleanup, arenas, and unsafe regions.
+// Semantics live in specification/MEMORY_MODEL.md; this file is syntax.
+
+unit app.memory;
+
+record Point do
+    x: Float64;
+    y: Float64;
+
+    fn drop() -> Void do
+        // destructor hook: runs when the value is dropped (owned tier)
+        give;
+    end
+end
+
+fn shift(p: Point, dx: Float64) -> Point do
+    // `p` is moved into this function
+    give Point(x: p.x + dx, y: p.y);
+end
+
+unsafe fn poke(ptr: RawPtr[Int32]) -> Void do
+    // D39: callable only from an unsafe context
+    give;
+end
+
+fn main() -> Void do
+    // owned value: moves on assignment
+    var origin := Point(x: 0.0, y: 0.0);
+    var moved := shift(origin, 2.0);
+    // origin is moved-from from here on (TDS-B0001)
+
+    // borrows (D36): shared and exclusive
+    var counter: Int64 := 0;
+    var view := &counter;
+    var slot := &mut counter;
+    slot += 1;
+
+    // shared tier: reference-counted handle, deterministic destruction
+    var shared_point := shared Point(x: 1.0, y: 1.0);
+
+    // managed tier: tracing-GC handle, cycles collectable
+    var managed_point := managed Point(x: 2.0, y: 2.0);
+
+    // scoped cleanup (D37): runs at scope exit, LIFO
+    defer do
+        give;
+    end
+
+    // arena / region (D38): bulk-free at block end
+    arena do
+        var scratch := Point(x: 9.0, y: 9.0);
+        give;
+    end
+
+    // unsafe region (D39)
+    unsafe do
+        poke(addr_of(counter));
+    end
+end

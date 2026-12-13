@@ -1,0 +1,7 @@
+// EXPECT: PARSE FAILURE
+// D36: a borrow needs an operand — '&' alone is not an expression.
+unit app.bad_borrow;
+
+fn main() -> Void do
+    var v := &;
+end

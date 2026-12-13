@@ -37,9 +37,10 @@ ACTIVE_KEYWORDS = {
     "and", "or", "not", "true", "false", "none", "as",
     "record", "enum", "case", "type", "open",
     "security", "default", "allow", "deny", "unsafe",
+    "managed", "shared", "defer", "arena", "mut",
 }
 RESERVED_KEYWORDS = {
-    "match", "trait", "impl", "managed", "defer", "self",
+    "match", "trait", "impl", "self",
     "capability", "effect",
 }
 KEYWORDS = ACTIVE_KEYWORDS | RESERVED_KEYWORDS
@@ -421,7 +422,7 @@ class Parser:
             self.err("expected a declaration (fn/const/var/record/enum/"
                      "type/security)")
         w = t[1]
-        if w == "fn":
+        if w == "fn" or w == "unsafe":
             self.fn_decl()
         elif w == "const":
             self.unit_binding("const")
@@ -459,6 +460,7 @@ class Parser:
         self.expect_op("]")
 
     def fn_decl(self):
+        self.accept_kw("unsafe")   # D39: unsafe fn
         self.expect_kw("fn")
         self.expect_ident("function name")
         if self.at_op("["):
@@ -512,7 +514,7 @@ class Parser:
                          "it mutable")
             if self.at_kw("var") or self.kind() == IDENT:
                 self.field_decl()
-            elif self.at_kw("fn"):
+            elif self.at_kw("fn") or self.at_kw("unsafe"):
                 self.method_decl()
             else:
                 break
@@ -530,6 +532,7 @@ class Parser:
 
     def method_decl(self):
         # methods carry no visibility prefix (SYNTAX.md §5.4)
+        self.accept_kw("unsafe")   # D39: unsafe method
         self.expect_kw("fn")
         self.expect_ident("method name")
         if self.at_op("["):
@@ -547,7 +550,7 @@ class Parser:
         self.expect_kw("do")
         while self.at_kw("case"):
             self.enum_variant()
-        while self.at_kw("fn"):
+        while self.at_kw("fn") or self.at_kw("unsafe"):
             self.method_decl()
         self.expect_kw("end")
 
@@ -662,6 +665,16 @@ class Parser:
                 self.statement_seq({"end"})
                 return self.expect_kw("end")
             if w == "unsafe":
+                self.i += 1
+                self.expect_kw("do")
+                self.statement_seq({"end"})
+                return self.expect_kw("end")
+            if w == "defer":
+                self.i += 1
+                self.expect_kw("do")
+                self.statement_seq({"end"})
+                return self.expect_kw("end")
+            if w == "arena":
                 self.i += 1
                 self.expect_kw("do")
                 self.statement_seq({"end"})
@@ -790,6 +803,11 @@ class Parser:
             self.i += 1
             self.unary_expr()
             return ("unary",)
+        if self.at_op("&"):
+            # D36: shared borrow '&e' / exclusive borrow '&mut e'
+            self.i += 1
+            self.accept_kw("mut")
+            return ("borrow", self.postfix_expr())
         return self.cast_expr()
 
     def cast_expr(self):
@@ -800,6 +818,9 @@ class Parser:
 
     def postfix_expr(self):
         e = self.primary_expr()
+        return self.postfix_ops(e)
+
+    def postfix_ops(self, e):
         while True:
             if self.at_op("("):
                 self.i += 1
@@ -860,6 +881,11 @@ class Parser:
             return self.fn_literal()
         if t[0] == KW and t[1] == "when":
             return self.when_expr()
+        if t[0] == KW and t[1] in ("managed", "shared"):
+            # D33: allocation tier prefix — 'managed T(...)' / 'shared T(...)'
+            self.i += 1
+            name = self.expect_ident("allocation target")
+            return ("alloc", self.postfix_ops(("ident", name)))
         self.err("expected an expression")
 
     def when_expr(self):

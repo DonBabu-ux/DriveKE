@@ -69,9 +69,12 @@ var_decl           = visibility , "var" , identifier , ":" , type_expr ,
 (* Unit-level bindings MUST be typed: explicit types on API surfaces.
    Local (function-body) bindings may omit the type and use inference. *)
 
-fn_decl            = visibility , "fn" , identifier , [ type_params ] ,
+fn_decl            = visibility , [ "unsafe" ] , "fn" , identifier , [ type_params ] ,
                      "(" , [ param_list ] , ")" , [ "->" , type_expr ] ,
                      fn_body ;
+
+(* D39: an "unsafe fn" may be called only from an unsafe context
+   (semantic rule, TDS-B0007). *)
 
 param_list         = param , { "," , param } , [ "," ] ;
 param              = identifier , ":" , type_expr ;
@@ -98,7 +101,7 @@ field_decl         = [ "var" ] , identifier , ":" , type_expr ,
    Method signatures carry no receiver parameter: the enclosing record's
    fields are in scope inside the body; the receiver is the call target. *)
 
-method_decl        = "fn" , identifier , [ type_params ] ,
+method_decl        = [ "unsafe" ] , "fn" , identifier , [ type_params ] ,
                      "(" , [ param_list ] , ")" , [ "->" , type_expr ] ,
                      fn_body ;
 
@@ -149,6 +152,8 @@ statement          = local_var_decl | local_const_decl
                    | loop_statement
                    | for_statement
                    | each_statement
+                   | defer_statement
+                   | arena_statement
                    | block_statement
                    | unsafe_block ;
 
@@ -184,8 +189,10 @@ next_statement     = "next" , ";" ;
 block_statement    = "do" , { statement } , "end" ;
 unsafe_block       = "unsafe" , "do" , { statement } , "end" ;
 
-(* unsafe_block syntax is grammar-reserved in M0.1; its semantics are
-   defined in M0.3 (MEMORY_MODEL.md, pending). *)
+(* D37: defer blocks run scoped cleanup (LIFO, on any scope exit).
+   D38: arena blocks own a memory region freed at block end. *)
+defer_statement    = "defer" , "do" , { statement } , "end" ;
+arena_statement    = "arena" , "do" , { statement } , "end" ;
 
 (* ---- conditional: one "end" closes an entire when/otherwise chain ------ *)
 
@@ -232,7 +239,11 @@ shift_expr         = additive , { ( "<<" | ">>" ) , additive } ;
 additive           = multiplicative , { ( "+" | "-" ) , multiplicative } ;
 multiplicative     = unary_expr , { ( "*" | "/" | "%" ) , unary_expr } ;
 
-unary_expr         = ( "-" | "not" ) , unary_expr | cast_expr ;
+unary_expr         = ( "-" | "not" ) , unary_expr | borrow_expr | cast_expr ;
+
+(* D36: shared borrow '&e', exclusive borrow '&mut e'. The borrowed
+   operand is a postfix expression, so '&p.x' borrows the field. *)
+borrow_expr        = "&" , [ "mut" ] , postfix_expr ;
 
 (* "as" binds TIGHTER than unary operators:  -x as Int64  is -(x as Int64). *)
 cast_expr          = postfix_expr , { "as" , type_expr } ;
@@ -254,7 +265,15 @@ arg_list           = argument , { "," , argument } , [ "," ] ;
 argument           = [ identifier , ":" ] , expression ;
 
 primary_expr       = identifier | literal | unit_literal | tuple_expr |
-                     paren_expr | array_literal | fn_literal | when_expr ;
+                     paren_expr | array_literal | fn_literal | when_expr |
+                     allocation_expr ;
+
+(* D33: allocation tier is chosen at the allocation site.
+   `shared T(...)` yields Shared[T] (reference-counted);
+   `managed T(...)` yields Managed[T] (tracing GC).
+   The target is an identifier plus postfix operators (a constructor
+   call in practice); the form is non-recursive by construction. *)
+allocation_expr    = ( "managed" | "shared" ) , identifier , { postfix_op } ;
 
 (* D31 (M0.2): `when` doubles as a conditional EXPRESSION. In expression
    position the `otherwise` branch is MANDATORY (totality), branches are

@@ -1,0 +1,22 @@
+// EXPECT: PARSE SUCCESS
+// M0.3 memory surface: shared/managed allocation prefixes (D33),
+// borrows `&e` / `&mut e` (D36).
+unit app.mem_alloc;
+
+record Node do
+    value: Int32;
+end
+
+fn main() -> Void do
+    var owned := Node(value: 1);
+    var shared_node := shared Node(value: 2);
+    var managed_node := managed Node(value: 3);
+
+    var total: Int64 := 0;
+    var view := &total;
+    var slot := &mut total;
+    slot += 1;
+
+    var field_ref := &owned.value;
+    var element_ref := &shared_node.value;
+end

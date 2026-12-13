@@ -6,7 +6,7 @@
 python3 tests/conformance/syntax/run_conformance.py     # from TIDESCRIPT/
 ```
 
-Latest actual result (2026-12-13): **30/30 pass** (13 valid, 17 invalid).
+Latest actual result (2026-12-13): **36/36 pass** (15 valid, 21 invalid).
 
 ## What this corpus is
 
@@ -33,6 +33,8 @@ PASS = the token stream was accepted/rejected exactly as the grammar requires. I
 | Invalid generic syntax | `invalid_generic_angle_brackets` |
 | Invalid control-flow structures | `invalid_control_dangling_otherwise`, `invalid_control_each_no_binding`, `invalid_when_expr_missing_otherwise` (D31) |
 | Other invalid programs | `invalid_enum_positional_payload`, `invalid_stmt_missing_semicolon`, `invalid_security_missing_name`, `invalid_match_reserved` |
+
+**M0.3 memory-model cases:** `valid_memory_allocation_borrows` (shared/managed prefixes, `&e`/`&mut e`), `valid_defer_arena_unsafe` (`defer`, `arena`, `unsafe fn`, unsafe block); `invalid_borrow_missing_operand`, `invalid_alloc_missing_target`, `invalid_defer_missing_end`, `invalid_unsafe_fn_missing_name`.
 
 ## Related suites
 

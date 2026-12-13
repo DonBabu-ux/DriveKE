@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D37: a `defer` block must be closed with `end`.
+unit app.bad_defer;
+
+fn main() -> Void do
+    defer do
+        give;
+end

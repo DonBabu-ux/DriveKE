@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D33: an allocation prefix needs a target — 'managed' alone is not an
+// expression.
+unit app.bad_alloc;
+
+fn main() -> Void do
+    var v := managed;
+end

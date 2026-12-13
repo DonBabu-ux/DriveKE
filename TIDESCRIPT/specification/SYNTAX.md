@@ -55,20 +55,28 @@ unit  bring  const  var  fn  do  end  give  when  otherwise
 | `type` | type alias declaration |
 | `open` | visibility modifier: item is visible outside its unit |
 | `security` `default` `allow` `deny` | capability declaration block |
-| `unsafe` | opens an unsafe block (semantics: M0.3) |
+| `unsafe` | opens an unsafe block; also prefixes `unsafe fn` declarations (M0.3) |
+
+**RESOLVED-M0.3 — memory-model keywords** (activated with the M0.3 memory model; see [`MEMORY_MODEL.md`](MEMORY_MODEL.md) §12):
+
+| Keyword | Role |
+|---|---|
+| `managed` | allocation prefix for garbage-collected objects (`managed T(...)` → `Managed[T]`) |
+| `shared` | allocation prefix for reference-counted objects (`shared T(...)` → `Shared[T]`) |
+| `defer` | scoped cleanup block: `defer do … end` |
+| `arena` | memory region block: `arena do … end` |
+| `mut` | exclusive-borrow marker: `&mut e` |
 
 **RESERVED-M0.1** (keyword locked, **no grammar production yet** — using one of these as an identifier is a syntax error, and no code can depend on their eventual meaning):
 
 | Keyword | Reserved for | Owner milestone |
 |---|---|---|
-| `match` | pattern matching on enums/Option/Result | M0.2 |
+| `match` | pattern matching on enums/Option/Result | M0.2/M0.6 |
 | `trait` `impl` | polymorphism / shared behavior | M0.2 |
-| `managed` | managed (GC'd) allocation sites | M0.3 |
-| `defer` | deterministic scoped cleanup | M0.3 |
 | `self` | explicit receiver, should one ever be required | M0.2/M0.3 |
 | `capability` `effect` | first-class capabilities and the effect system | M0.4 |
 
-Count: **34 active keywords, 8 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§8.6). This keeps the keyword registry small and stable.
+Count: **39 active keywords, 6 reserved.** Type names (`Text`, `Int32`, `Option`, `List`, …) are **not** keywords — they are predeclared identifiers resolved by the type checker (§8.6). This keeps the keyword registry small and stable.
 
 ---
 
@@ -228,6 +236,8 @@ Consequences worth stating explicitly:
 | `(a, b)` | 2-tuple expression; `(a,)` is a 1-tuple |
 | `[a, b, c]` | Array literal (D22); `[]` is the empty array; trailing comma allowed |
 | `when c do a otherwise do b end` | conditional **expression** (D31, M0.2); every branch is `do`-prefixed; `otherwise` mandatory; chains reuse the single-`end` rule |
+| `&e` / `&mut e` | shared / exclusive **borrow** (D36, M0.3); the operand is a postfix expression (`&p.x`, `&xs[0]`) |
+| `shared T(…)` / `managed T(…)` | allocation-tier prefix (D33, M0.3): reference-counted / garbage-collected handle |
 | `()` | the unit literal — the **value** of type `Void` |
 | `(A, B)` in type position | tuple type; `(T,)` is a 1-tuple type; `()` is **not** a type — the unit type is spelled `Void` |
 | `t.0` `t.1` … | tuple element access (`.` + integer is reserved for tuple positions; `a.b` remains member access) |
@@ -268,7 +278,9 @@ An anonymous function is an expression: `fn(x: Int32) -> Int32 do give x * 2; en
 | iteration (ranges) | `for ident in e do … end` | RESOLVED-M0.1 |
 | iteration (collections) | `each ident in e do … end` | RESOLVED-M0.1 (D21, Prompt-2 consolidation) |
 | block | `do … end` | RESOLVED-M0.1 (plain scoped block) |
-| unsafe | `unsafe do … end` | RESERVED-M0.1 (semantics M0.3) |
+| unsafe | `unsafe do … end` | RESOLVED-M0.1 / semantics M0.3 (D39) |
+| scoped cleanup | `defer do … end` | RESOLVED-M0.3 (D37) |
+| arena / region | `arena do … end` | RESOLVED-M0.3 (D38) |
 
 **Assignment is not an expression.** `x = y` is a statement with no value. This makes `when x = y do` (accidental assignment in a condition) a *syntax* error instead of a bug class. The cost is that idioms like `while (line = read()) …` cannot be written; TideScript accepts that trade.
 
@@ -424,6 +436,16 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D30 | Shadowing allowed for user names; predeclared names unshadowable | resolves U7 | RESOLVED-M0.2 → TYPE_SYSTEM.md §9 |
 | D31 | `when`-expressions adopted (mandatory `otherwise`, single-`end` chain) | resolves U1; verified by the prototype | RESOLVED-M0.2 → TYPE_SYSTEM.md §5.8 |
 | D32 | Mutability = root-`var` **and** per-field `var`; tuples immutable | keeps D20 meaningful through composition | RESOLVED-M0.2 → TYPE_SYSTEM.md §5.1 |
+| D33 | Three allocation tiers — owned (default), `shared` (refcount), `managed` (GC) — chosen at the allocation site | hybrid per brief §5; cycles need GC, shared ownership needs determinism | RESOLVED-M0.3 → [`MEMORY_MODEL.md`](MEMORY_MODEL.md) §1 |
+| D34 | Copy-ness is structural; `Text` is not Copy | predictable, derivable, no `derive` machinery | RESOLVED-M0.3 → MEMORY_MODEL.md §2 |
+| D35 | Moves on assignment/argument/`give`; moved-from values unusable | ownership must be enforced to mean anything | RESOLVED-M0.3 → MEMORY_MODEL.md §2 |
+| D36 | `&e` / `&mut e` borrows with Rust-style aliasing rules | standard, checkable aliasing model | RESOLVED-M0.3 → MEMORY_MODEL.md §3 |
+| D37 | Deterministic drop at scope exit (reverse order) + `defer do … end` (LIFO, per-iteration in loops) | deterministic destruction required by brief §5 | RESOLVED-M0.3 → MEMORY_MODEL.md §5 |
+| D38 | `arena do … end` regions: bulk free at block end, no escaping values | memory regions/arenas per brief §5 | RESOLVED-M0.3 → MEMORY_MODEL.md §8 |
+| D39 | `unsafe` blocks and `unsafe fn`; unsafe fns callable only in unsafe context | controlled escape hatch per brief §5 | RESOLVED-M0.3 → MEMORY_MODEL.md §9 |
+| D40 | Managed tier = tracing mark-and-sweep, precise roots, non-moving; nondeterministic destruction; `shared` cycles leak | cycles must be collectable; honesty about timing | RESOLVED-M0.3 → MEMORY_MODEL.md §7 |
+| D41 | No implicit clone; user-defined `clone` required | avoids hidden cost and surprise aliasing | RESOLVED-M0.3 → MEMORY_MODEL.md §2 |
+| D42 | Lifetimes inferred; no lifetime annotations yet (U15) | simplest complete model for now | RESOLVED-M0.3 → MEMORY_MODEL.md §4 |
 
 ---
 
@@ -447,6 +469,8 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 | U12 | `match` arm syntax and tokens (`=>` vs `do`/`give`, patterns, exhaustiveness) | — | design with pattern grammar | OPEN → M0.6 review (or user directive) |
 | U13 | `List`/`Map`/`Set` literal syntax | constructor calls vs literal forms | literal forms once collection semantics settle | OPEN → with stdlib/memory design (M0.3+) |
 | U14 | Optional parameters / overloading revisit | current rejections vs adoption | keep rejections unless M0.6 shows real need | OPEN (rejections stand, D23/D24) → M0.6 |
+| U15 | Explicit lifetime annotations / lifetime parameters | inferred-only vs written lifetimes | keep inferred-only for now; adding them later is a grammar change, so decide before M1 keyword freeze | OPEN → M0.6 gate |
+| U16 | Raw-pointer API surface for `unsafe` (exact prelude functions, `RawPtr[T]` ops) | provisional (§9) vs fixed API | fix the API at M0.6 review, before the Rust unsafe layer is written | OPEN → M0.6 |
 
 ---
 
@@ -455,7 +479,7 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 Honest boundaries of M0.1 — these live in later M0 stages and do **not** exist yet:
 
 - Type rules, inference, generics checking, conversions, `Option`/`Result` semantics → **M0.2**, now specified in [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) (design only — nothing is enforced yet).
-- Ownership, borrowing, lifetimes, managed memory, `unsafe`, destruction → **M0.3** (`MEMORY_MODEL.md`, not yet written).
+- Ownership, borrowing, lifetimes, managed memory, `unsafe`, destruction → **M0.3**, now specified in [`MEMORY_MODEL.md`](MEMORY_MODEL.md) (design only — no borrow checker, collector, or drop machinery exists).
 - Capability granting/verification, effect system, sandboxing, FFI security → **M0.4** (`SECURITY_MODEL.md`, not yet written).
 - Bytecode, VM behavior, native backend → **M0.5** (`EXECUTION_MODEL.md`, not yet written).
 - Any running compiler, any executed program, any editor feature → **M1+**, gated on M0.6 review approval.

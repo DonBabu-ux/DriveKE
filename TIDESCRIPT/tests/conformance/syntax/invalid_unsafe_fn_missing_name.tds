@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D39: an `unsafe fn` declaration still requires a name and parameters
+// like any other function.
+unit app.bad_unsafe_fn;
+
+unsafe fn () -> Void do
+    give;
+end
