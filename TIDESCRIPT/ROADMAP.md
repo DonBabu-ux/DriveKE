@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Last updated** | 2026-12-13 |
-| **Overall status** | **M0 (specification) complete as design** and **approved by the user (2026-12-13)**; **M1 (compiler foundation) complete — implemented and tested**; **M2 (parser & AST) is next** |
+| **Last updated** | 2026-12-14 |
+| **Overall status** | **M0 (specification) complete as design** and **approved by the user (2026-12-13)**; **M1 (compiler foundation) complete — implemented and tested**; **M2 (parser & AST) complete — implemented and tested**; **Batch 2 (M3 foundation) complete — implemented and tested**; full M3 is next |
 | **Hard gate** | M0.6 review approval was required before M1 and was given on 2026-12-13 |
 
 Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPLEMENTED → TESTED → VERIFIED. A milestone is **COMPLETE (design)** when its specification documents are finished and cross-checked; it is **IMPLEMENTED** only when real code exists with tests.
@@ -48,7 +48,7 @@ Status vocabulary (from `PROJECT_BRIEF.md` §11): PROPOSED → APPROVED → IMPL
 ### M0.1 completion notes
 
 - The approved brief sample (`hello.tds`) parses unmodified except for the language-name string required by the rename.
-- Grammar verified mechanically: `tests/grammar/check_grammar.py` → **13/13** and the Prompt-2 conformance corpus `tests/conformance/syntax/run_conformance.py` → **27/27** (both executed 2026-12-13; parse-level verification only).
+- Grammar verified mechanically (at M0.1, against the Python prototype): `tests/grammar/check_grammar.py` → **13/13** and the Prompt-2 conformance corpus `tests/conformance/syntax/run_conformance.py` → **27/27** (both executed 2026-12-13; parse-level verification only). **Both harnesses were archived in M2** when the Rust parser replaced them; the same cases now run in Rust.
 - Consolidation changes per Continuation 2, all documented in `SYNTAX.md` §10: bare immutable record fields (D20), `each` collection iteration (D21), array literals (D22), comma-separated index/type-application suffix, explicit no-overloading/no-optional-params rejections (D23/D24); `COMPILER_READINESS.md` added.
 - During verification the suites caught and drove fixes for: examples violating D1, a missing index-suffix production, and corpus defects. See `REPORTS/M0.1-COMPLETION-REPORT.md`.
 - Nothing is IMPLEMENTED. The prototype suites are design-verification tools, not compiler code.
@@ -61,23 +61,33 @@ Authorized by the user's M0.6 review approval (2026-12-13).
 
 - **Rust workspace under `compiler/`** — crates `tds-lexer` and `tds-cli` (binary `tide`); **no external dependencies** (`std` only).
 - **Lexer** implementing `SYNTAX.md` §8 exactly: ASCII identifiers (D80), the frozen keyword registry (42 active + 5 reserved), decimal/hex/binary/octal/float literals with `_` separators and no type suffixes, text/char literals with the full escape set, `//`/`///`/nested `/* */` comments, maximal-munch operators and punctuation, byte-accurate spans, and the new `TDS-L0001`…`TDS-L0009` diagnostic family.
-- **Keyword freeze** — 42 active + 5 reserved, bound by test to `SYNTAX.md` *and* to the Python prototype so the two cannot drift.
+- **Keyword freeze** — 42 active + 5 reserved, bound by test to `SYNTAX.md` (the Python prototype cross-check was replaced in M2 by the Rust registry cross-check in `tests/spec/check_spec_consistency.py`).
 - **`.tds` discovery** and the **`tide.toml` manifest reader** (format specified in `specification/TOOLCHAIN.md`).
 - **`tide` CLI** on the D85 surface: `check` (lexical check) and `emit tokens` work; `build`/`run`/`test`/`fmt`/`doc` exist but refuse to run and name their milestone.
 - **Tests: 51/51 pass** (19 lexer unit + 14 lexer conformance + 8 CLI unit + 10 CLI end-to-end). Six real defects were found and fixed by these tests — see `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md` §2.
 - **Still not implemented:** parser, AST, type/borrow/capability/effect checking, bytecode, VM, runtime, native backend, `tpm`, formatter, doc generator, LSP. **No TideScript program has ever been executed.**
 
-## M2 — Parser & AST — **NEXT**
+## M2 — Parser & AST — **COMPLETE (implemented + tested) 2026-12-14**
 
-- Rust parser implementing `GRAMMAR.ebnf` 1:1; AST node per production.
-- The Python harness is retired/archived here; its positive+negative cases migrate into `tests/conformance/` as Rust tests.
-- Lossless-ish token/AST spans for editor tooling later.
-- `tide check` grows from a lexical check into a syntax check; the new `TDS-P` diagnostic family is defined here.
+- **Rust parser** (`compiler/crates/tds-parser/`) implementing `GRAMMAR.ebnf` 1:1: recursive descent, **one function per production**, no backtracking.
+- **Rust AST** (`compiler/crates/tds-ast/`): one node type per production, **a span on every node**.
+- **New `TDS-P0001`…`TDS-P0007` diagnostic family** (D86) and the `TDS-L` catalog moved into `specification/SYNTAX.md` §16.
+- **Error recovery**: one parse reports **every** syntax error in a file, not just the first; a missing `;` is *inserted* rather than skipped past; recovery never swallows a block closer (`end`/`otherwise`/`case`).
+- **The Python harness is retired**: `tests/grammar/archive/`, `tests/conformance/syntax/archive/`, `tests/spec/archive/`. Its cases migrated to Rust tests; the documentation-example checker was ported to Rust.
+- **`tide check` grew from a lexical check into a syntax check**; **`tide emit ast`** prints the parsed tree.
+- **Tests: 74/74 pass** (19 lexer unit + 13 lexer conformance + 8 CLI unit + 15 CLI end-to-end + 19 parser). The acceptance criterion "every EBNF production has a Rust function and an AST node" is checked mechanically against the grammar file itself.
+- **Still not implemented:** type/borrow/capability/effect checking, bytecode, VM, runtime, native backend, `tpm`, formatter, doc generator, LSP. **No TideScript program has ever been executed.**
 
-## M3 — Semantic analysis & type checking (spec: M0.2 feeds this)
+See `REPORTS/M2-PARSER-AST-REPORT.md`.
 
-- Name resolution, unit/`bring` visibility (`open`), prelude shadowing rules.
-- Inference engine per M0.2; conversion checks (`as`); Option/Result rules; diagnostics with error codes.
+## M3 — Semantic analysis & type checking — **FOUNDATION COMPLETE (implemented + tested) 2026-12-14**
+
+Batch 2 created `tds-sema` and added real name resolution, scopes, declarations, foundational type checking, operator/call/return checks, and exact `TDS-T` diagnostics. `tide check` now runs lex → parse → semantic analysis. See `REPORTS/BATCH2-SEMANTIC-ANALYSIS-REPORT.md`.
+
+- **Implemented:** unit items, imports, parameters and locals; shadowing/duplicate/predeclared rules; nominal record/enum symbols; generic type-argument arity; literal adaptation and range checks; no implicit conversions; operators, casts, propagation, member/index rules; calls with labels and arity; `give` spans, return inference and fall-off; all `TDS-T0001`…`TDS-T0017` codes with exact-code tests.
+- **Decisions:** D87 adds `TDS-T0017` for unknown value identifiers and is implemented. U22 remains open; the analyzer is whole-unit/order-independent for item lookup as a recorded implementation assumption.
+- **Tests:** 32 semantic tests; 107/107 full Rust workspace tests; specification consistency passes with D1–D87, U1–U22 and 65 diagnostic codes.
+- **Still deferred:** full generic instantiation, cross-unit imports, unspecified stdlib APIs, borrow/move/lifetime checking, capability and effect checking, bytecode, VM, runtime and native backend. **No TideScript program has ever been executed.**
 
 ## M4 — Bytecode & VM (spec: M0.3/M0.5 feed this)
 

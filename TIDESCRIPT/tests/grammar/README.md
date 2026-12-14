@@ -1,43 +1,53 @@
-# TideScript — Grammar Validation Harness (M0.1)
+# TideScript — Grammar Test Corpus (M0.1 → M2)
 
-**Status: TESTED (grammar-parse level only). Nothing else is tested.**
+**Status: the corpus is live; the Python harness is archived.**
 
-## What this is
+## What is here
 
-`check_grammar.py` is a throwaway development tool that checks the M0.1 syntax specification against itself:
+| Path | What it is | Status |
+|---|---|---|
+| `negative/` | Seven programs that the grammar must **reject**. | LIVE — executed by `cargo test -p tds-parser --test negative` |
+| `archive/check_grammar.py` | The retired Python tokenizer + parser. | ARCHIVED — never run |
+| `archive/README.md` | Why it was retired and what replaced it. | — |
 
-- every file in `examples/` **must parse** under `specification/GRAMMAR.ebnf`, and
-- every file in `negative/` **must be rejected** with a syntax error.
+## The negative suite
 
-It is a hand-written tokenizer + recursive-descent parser transcribed from `GRAMMAR.ebnf`. Where the script and the EBNF disagree, the EBNF is normative and the script gets fixed.
+Each file isolates one mistake. The Rust test asserts a **specific**
+diagnostic code for each — not merely "some error".
 
-## What this is NOT
+| File | Guards against | Expected code |
+|---|---|---|
+| `missing_end.tds` | unterminated `do … end` block | `TDS-P0002` |
+| `chained_comparison.tds` | non-associative comparison (D4) | `TDS-P0005` |
+| `reserved_keyword.tds` | reserved keywords used as identifiers | `TDS-P0003` |
+| `bad_float.tds` | malformed float (`1.`) | `TDS-L0005` |
+| `double_end_chain.tds` | resuming a `when` chain after its terminating `end` (D3) | `TDS-P0001` |
+| `assignment_in_condition.tds` | assignment used as an expression (D1) | `TDS-P0001` |
+| `multiline_text.tds` | raw newline inside a text literal (U9) | `TDS-L0002` |
 
-- **Not the TideScript compiler.** The compiler is Rust and starts at M1, gated on the M0.6 specification review.
-- **Not a type checker, interpreter, or executor.** No program is run, no output is produced, no semantics are tested. A PASS on an example means only: the token stream is grammatical.
-- **Not permanent test infrastructure.** It will be archived or deleted once the Rust lexer/parser (M1/M2) supersedes it. The *cases* here become seeds for the real conformance suite in `tests/conformance/`.
+Two of the seven are **lexical** errors (the lexer catches them first); the
+other five are **syntactic**. The Rust test records which family each case
+belongs to.
 
-## Usage
+## How to run it
 
 ```bash
-cd TIDESCRIPT
-python3 tests/grammar/check_grammar.py
+cd TIDESCRIPT/compiler
+cargo test -p tds-parser --test negative
 ```
 
-Exit code 0 = all checks pass; 1 = any check fails.
+## What this does NOT test
 
-## Negative suite coverage
+- **Not type checking.** A rejected file may be rejected for a syntax reason
+  only; nothing here says whether a program is type-correct.
+- **Not semantics.** No program is executed. No TideScript program has ever
+  been run.
+- **Not the compiler.** The Rust parser is the compiler's front end; it is
+  not a compiler in the sense of "produces an executable".
 
-| File | Guards against |
-|---|---|
-| `missing_end.tds` | unterminated `do … end` block |
-| `chained_comparison.tds` | non-associative comparison (D4) |
-| `reserved_keyword.tds` | reserved keywords used as identifiers |
-| `bad_float.tds` | malformed float (`1.`) |
-| `double_end_chain.tds` | resuming a `when` chain after its terminating `end` (D3) |
-| `assignment_in_condition.tds` | assignment used as an expression (D1) |
-| `multiline_text.tds` | raw newline inside a text literal (U9) |
+## History
 
-## Current result (2026-12-12)
-
-13/13 checks pass (6 positive examples, 7 negative examples). The harness caught one real defect during development — examples used `:=` for reassignment, violating decision D1 — which was fixed in the examples *and* in `SYNTAX.md` §7.1 before any further work built on them.
+The corpus was created during M0.1, when the Python prototype was the only
+parser. The harness caught one real defect during development — examples used
+`:=` for reassignment, violating decision D1 — which was fixed in the examples
+*and* in `SYNTAX.md` §7.1 before any further work built on them.

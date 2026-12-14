@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | APPROVED (design) — nothing here is implemented; the checker arrives at M3 per this contract |
+| **Status** | APPROVED (design). Foundational subset **IMPLEMENTED and TESTED** in Batch 2 (`tds-sema`); the full checker remains a contract for later M3 work |
 | **Milestone** | M0.2 — Type system |
 | **Depends on** | [`SYNTAX.md`](SYNTAX.md) (M0.1), [`GRAMMAR.ebnf`](GRAMMAR.ebnf) |
 | **Version** | 0.2.0-m0.2 (2026-12-13) |
@@ -10,7 +10,7 @@
 
 This document defines the static type system of TideScript: the type universe, inference, checking rules, conversions, and Option/Result semantics. Syntax is owned by `SYNTAX.md`; where this document and the grammar disagree, the grammar wins for *shape* and this document for *meaning*. Every new decision carries an M0.2 decision number (D25+), continuing the M0.1 log.
 
-**Standing honesty note:** no type checker exists. Rules below are a binding contract for M3; until then nothing is enforced, and no claim of enforcement is made.
+**Standing honesty note:** a foundational semantic checker exists (`tds-sema`, Batch 2) and enforces the rules explicitly marked implemented in `REPORTS/BATCH2-SEMANTIC-ANALYSIS-REPORT.md`. The rest of this document remains a binding M3 contract; no unimplemented rule is claimed as enforced.
 
 ---
 
@@ -282,6 +282,7 @@ Codes are assigned here so M3 and tooling can be built against stable identifier
 | `TDS-T0014` | duplicate definition in the same scope |
 | `TDS-T0015` | `when` branches do not unify |
 | `TDS-T0016` | item not visible (`open` missing) |
+| `TDS-T0017` | unknown value identifier (D87) — a name in no enclosing scope, not imported and not predeclared |
 
 ## 11. Decision log (M0.2 additions — continues D1–D24)
 

@@ -2,6 +2,9 @@
 resolver = "2"
 members = [
     "crates/tds-lexer",
+    "crates/tds-ast",
+    "crates/tds-parser",
+    "crates/tds-sema",
     "crates/tds-cli",
 ]
 

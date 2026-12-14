@@ -1,0 +1,16 @@
+[package]
+name = "tds-sema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "TideScript semantic analysis and foundational type checking (M2.x)"
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+tds-ast = { path = "../tds-ast" }
+tds-lexer = { path = "../tds-lexer" }
+
+[dev-dependencies]
+tds-parser = { path = "../tds-parser" }

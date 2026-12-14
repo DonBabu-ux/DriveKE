@@ -3,9 +3,12 @@
 TIDESCRIPT SYNTAX CONFORMANCE RUNNER (M0.1)
 ===========================================
 
-Executes the syntax conformance corpus in this directory against the
-grammar defined in specification/GRAMMAR.ebnf, using the same parser
-prototype as tests/grammar/check_grammar.py.
+**ARCHIVED AT M2 — DO NOT RUN, DO NOT EXTEND.**
+
+This file is kept as history only. The Rust test
+`compiler/crates/tds-parser/tests/conformance.rs` runs the same corpus
+against the real parser and asserts a specific diagnostic code for every
+invalid case; see `tests/conformance/syntax/archive/README.md`.
 
 CONVENTION
   valid_<name>.tds    MUST parse without a syntax error.
@@ -17,11 +20,9 @@ HONESTY RULES
   - This runner reports only what actually happened when executed.
   - A PASS means grammar-parse behavior only (accepted/rejected).
     It does NOT mean the program is type-correct or that it can run.
-  - The parser prototype is NOT the TideScript compiler; the compiler
-    is Rust and starts at M1, gated on the M0.6 review.
 
-USAGE
-  python3 tests/conformance/syntax/run_conformance.py   # from TIDESCRIPT/
+USAGE (historical — the paths below no longer resolve)
+  python3 tests/conformance/syntax/archive/run_conformance.py   # from TIDESCRIPT/
 """
 
 import glob

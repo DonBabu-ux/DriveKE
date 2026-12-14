@@ -2,24 +2,26 @@
 """
 TideScript — Documentation example checker (M0.6).
 
-Checks that **every `tds` code block in the specification documents actually
-parses under the normative grammar** (brief §10, M0.6: "Check every syntax
-example against the grammar").
+**ARCHIVED AT M2 — DO NOT RUN, DO NOT EXTEND.**
 
-WHAT THIS IS
-  A specification-review tool. It extracts every fenced ```tds block from the
-  Markdown documents under TIDESCRIPT/, feeds each one to the parser prototype
-  from tests/grammar/check_grammar.py, and reports any block that the grammar
+This file is kept as history only. The Rust test
+`compiler/crates/tds-parser/tests/doc_examples.rs` does the same job against
+the real parser; see `tests/spec/archive/README.md`.
+
+WHAT THIS WAS
+  A specification-review tool. It extracted every fenced ```tds block from the
+  Markdown documents under TIDESCRIPT/, fed each one to the parser prototype
+  from tests/grammar/check_grammar.py, and reported any block that the grammar
   rejects.
 
-WHAT THIS IS NOT
+WHAT THIS WAS NOT
   * Not the TideScript compiler, and not a type checker.
   * Not a semantic check: a block that parses may still be type-incorrect.
   * A block marked `// EXPECT: PARSE FAILURE` is asserted to FAIL; every other
     block is asserted to PARSE.
 
-USAGE
-  python3 tests/spec/check_doc_examples.py        # from TIDESCRIPT/
+USAGE (historical — the paths below no longer resolve)
+  python3 tests/spec/archive/check_doc_examples.py        # from TIDESCRIPT/
 
 Exit code 0 = every example behaves as its document claims; 1 = otherwise.
 """

@@ -2,8 +2,8 @@
 
 A general-purpose programming language with its own syntax, static type system, hybrid memory model, and a security architecture built into the language rather than bolted on. Implemented in Rust; executed on a virtual machine first, with native compilation planned after the core language stabilizes.
 
-> **STATUS — M1 IN PROGRESS. NO TIDECRIPT PROGRAM HAS EVER RUN.**
-> TideScript exists today as a formal grammar, seven specification documents (consolidated spec, syntax, types, memory, security, execution, toolchain), verified examples, and — since M1 — a **real Rust lexer and the `tide` CLI**. The CLI currently **lexes only**: `tide check` and `tide emit tokens` work; `build`, `run`, `test`, `fmt`, and `doc` are not implemented and say so. There is no parser, no type checker, no VM, and no execution of any kind. Milestone status: **M0 (specification) complete as design** (approved by the user on 2026-12-13) and **M1 (compiler foundation) in progress** — the lexer, the keyword freeze, `.tds` discovery and the `tide.toml` manifest reader are implemented and tested.
+> **STATUS — FOUNDATIONAL FRONT END IMPLEMENTED. NO TIDESCRIPT PROGRAM HAS EVER RUN.**
+> TideScript exists today as a formal grammar, seven specification documents (consolidated spec, syntax, types, memory, security, execution, toolchain), verified examples, and a real Rust front end: lexer (M1), parser + AST (M2), and foundational semantic analysis (Batch 2). `tide check`, `tide emit tokens` and `tide emit ast` work; `build`, `run`, `test`, `fmt`, and `doc` are not implemented and say so. There is no complete type checker, no borrow/capability/effect checker, no VM, and no execution of any kind. Milestone status: **M0 complete as design** (approved 2026-12-13), **M1 and M2 complete — implemented and tested**, and **Batch 2 (M3 foundation) complete — implemented and tested**.
 
 ## Naming
 
@@ -12,7 +12,7 @@ A general-purpose programming language with its own syntax, static type system, 
 | Language | TideScript |
 | Abbreviation | TDS |
 | Source extension | `.tds` |
-| Compiler CLI | `tide` (exists since M1 — lexing only) |
+| Compiler CLI | `tide` (checks lex, parse and foundational semantics) |
 | Package manager (planned) | `tpm` (M5 — does not exist yet) |
 | Project manifest | `tide.toml` (format and reader exist since M1) |
 | Implementation language | Rust |
@@ -69,25 +69,26 @@ TIDESCRIPT/
 ├── tests/conformance/syntax/ # syntax conformance corpus (parse-level)
 ├── tests/spec/               # specification consistency checker (design verification)
 ├── REPORTS/                  # milestone engineering reports
-├── compiler/                 # Rust workspace (M1): tds-lexer + tds-cli (`tide`)
+├── compiler/                 # Rust workspace: tds-lexer, tds-ast, tds-parser, tds-sema, tds-cli (`tide`)
 ├── runtime/                  # planned: VM runtime (created at M4)
 └── editor/vscode/            # planned: extension (created at M5)
 ```
 
 Empty/planned directories are deliberately not created until their milestone starts — no fake scaffolding.
 
-## Build and test the compiler (M1)
+## Build and test the compiler
 
 ```bash
 cd compiler
 cargo build          # builds the `tide` binary
-cargo test           # 51 tests: lexer unit, lexer conformance, CLI unit, CLI end-to-end
+cargo test           # 107 tests: lexer, parser, AST, semantic analyzer, CLI
 ```
 
 ```bash
 cd compiler
-./target/debug/tide check ../examples/control_flow.tds   # lexical check → exit 0
+./target/debug/tide check ../examples/control_flow.tds   # lex + parse + semantic check → exit 0
 ./target/debug/tide emit tokens ../examples/hello.tds     # print the token stream
+./target/debug/tide emit ast ../examples/hello.tds       # print the parsed AST
 ./target/debug/tide build                                # exit 2: "not implemented yet" (M3/M4)
 ```
 
@@ -96,27 +97,33 @@ Requires a Rust toolchain (1.70+; developed against 1.100). The workspace has **
 ## Verify the grammar yourself
 
 ```bash
-python3 tests/grammar/check_grammar.py                 # prototype regression set
-python3 tests/conformance/syntax/run_conformance.py    # Prompt-2 conformance corpus
-python3 tests/spec/check_spec_consistency.py           # specification consistency
-python3 tests/spec/check_doc_examples.py               # documentation examples vs grammar
+cd compiler
+cargo test -p tds-parser --test conformance   # Prompt-2 conformance corpus (45 cases)
+cargo test -p tds-parser --test negative      # the seven rejected programs
+cargo test -p tds-parser --test doc_examples  # every documented example vs the grammar
+cargo test -p tds-parser --test production_coverage  # every EBNF production has a function + AST node
 ```
 
-As of 2026-12-13: **15/15** prototype checks, **43/43** conformance checks (17 valid programs, 26 rejected invalid programs), the specification consistency check passes, every documented example matches the grammar, and **51/51** Rust tests pass. The Python suites are parse-level and document-level verification; the Rust suites are lexer-level and CLI-level verification. **Neither executes a TideScript program** — see [`tests/grammar/README.md`](tests/grammar/README.md), [`tests/conformance/syntax/README.md`](tests/conformance/syntax/README.md), and [`tests/spec/README.md`](tests/spec/README.md) for exactly what these do and do not prove.
+```bash
+cd TIDESCRIPT
+python3 tests/spec/check_spec_consistency.py  # specification consistency
+```
+
+As of 2026-12-14: **107/107** Rust tests pass, the specification consistency check passes (87 decisions, 22 open questions, 65 diagnostic codes across six families, 42 active + 5 reserved keywords), and every documented example matches the grammar. The Rust suites are lexer-, syntax-, semantic-, and CLI-level verification; the Python suite is document-level verification. **Nothing here executes a TideScript program** — see [`tests/grammar/README.md`](tests/grammar/README.md), [`tests/conformance/syntax/README.md`](tests/conformance/syntax/README.md), and [`tests/spec/README.md`](tests/spec/README.md) for exactly what these do and do not prove.
 
 ## Documents
 
 - [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) — the authoritative brief, preserved verbatim.
-- [`specification/LANGUAGE_SPEC.md`](specification/LANGUAGE_SPEC.md) — **the consolidated specification** (entry point): hierarchy, summaries of every area, keyword registry, diagnostics index, decision index D1–D85, change control, and an explicit list of what is not implemented.
-- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D85), open questions (U1–U21), error-handling and generics syntax.
+- [`specification/LANGUAGE_SPEC.md`](specification/LANGUAGE_SPEC.md) — **the consolidated specification** (entry point): hierarchy, summaries of every area, keyword registry, diagnostics index, decision index D1–D87, change control, and an explicit list of what is not implemented.
+- [`specification/SYNTAX.md`](specification/SYNTAX.md) — keywords, lexical rules, precedence, resolved decisions (D1–D87), open questions (U1–U22), diagnostic families, error-handling and generics syntax.
 - [`specification/TYPE_SYSTEM.md`](specification/TYPE_SYSTEM.md) — type universe, inference, checking rules, conversions, Option/Result, diagnostics catalog (design contract for M3; nothing enforced yet).
 - [`specification/MEMORY_MODEL.md`](specification/MEMORY_MODEL.md) — ownership/moves, borrowing, lifetimes, shared & managed memory, GC strategy, arenas, unsafe, destruction (design contract for M3/M4; nothing enforced yet).
 - [`specification/SECURITY_MODEL.md`](specification/SECURITY_MODEL.md) — policy-vs-grant, capabilities, effect system, secrets, randomness/crypto, FFI, sandboxing, platform limits (design contract for M3/M5; nothing enforced yet).
 - [`specification/EXECUTION_MODEL.md`](specification/EXECUTION_MODEL.md) — pipeline, typed IR, bytecode container and instruction families, VM behavior, runtime duties, native-backend architecture (design contract for M4/M6; nothing implemented yet).
-- [`specification/TOOLCHAIN.md`](specification/TOOLCHAIN.md) — the `tide` CLI surface and the `tide.toml` manifest format: what is implemented in M1, what belongs to M4/M5, and the exit codes and diagnostics.
+- [`specification/TOOLCHAIN.md`](specification/TOOLCHAIN.md) — the `tide` CLI surface and the `tide.toml` manifest format: what is implemented in M1/M2, what belongs to M4/M5, and the exit codes and diagnostics.
 - [`specification/GRAMMAR.ebnf`](specification/GRAMMAR.ebnf) — the normative grammar.
 - [`ROADMAP.md`](ROADMAP.md) — what is done, what is next, what is blocked.
-- [`REPORTS/`](REPORTS/) — per-milestone engineering reports.
+- [`REPORTS/`](REPORTS/) — per-milestone engineering reports, including [`M2`](REPORTS/M2-PARSER-AST-REPORT.md) and [`Batch 2`](REPORTS/BATCH2-SEMANTIC-ANALYSIS-REPORT.md).
 
 ## Engineering rules
 

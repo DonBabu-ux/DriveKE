@@ -15,8 +15,8 @@ specification set under TIDESCRIPT/ is internally consistent:
   4. Links         — every relative Markdown link inside TIDESCRIPT/ resolves
                      to a file that exists.
   5. Keywords      — the keyword registry in specification/SYNTAX.md matches
-                     the keyword sets used by the parser prototype
-                     (tests/grammar/check_grammar.py), and the declared
+                     the frozen Rust registry (compiler/crates/tds-lexer/
+                     src/keyword.rs), and the declared
                      "Count: N active keywords, M reserved" line is correct.
 
 Exit code 0 = all checks passed; 1 = at least one check failed.
@@ -31,10 +31,14 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SPEC_DIR = os.path.join(ROOT, "specification")
 SYNTAX = os.path.join(SPEC_DIR, "SYNTAX.md")
-PROTOTYPE = os.path.join(ROOT, "tests", "grammar", "check_grammar.py")
+KEYWORD_REGISTRY = os.path.join(
+    ROOT, "compiler", "crates", "tds-lexer", "src", "keyword.rs"
+)
 
 # Which file defines which diagnostic family.
 CATALOGS = {
+    "L": "SYNTAX.md",
+    "P": "SYNTAX.md",
     "T": "TYPE_SYSTEM.md",
     "B": "MEMORY_MODEL.md",
     "S": "SECURITY_MODEL.md",
@@ -153,7 +157,7 @@ def check_diagnostics(files):
             # A definition cell holds exactly one code; range/reference cells
             # (e.g. "`TDS-R0001…R0012`") are not definitions.
             cell = cells[0].strip().strip("`").strip()
-            m = re.fullmatch(r"TDS-([TBSR])(\d{4})", cell)
+            m = re.fullmatch(r"TDS-([LTPBSR])(\d{4})", cell)
             if m and m.group(1) == fam:
                 seen.append(cell)
         for code in seen:
@@ -172,7 +176,7 @@ def check_diagnostics(files):
 
     for path in files:
         text = read(path)
-        for m in re.finditer(r"TDS-([TBSR])(\d{4})", text):
+        for m in re.finditer(r"TDS-([LTPBSR])(\d{4})", text):
             fam, num = m.group(1), m.group(2)
             code = f"TDS-{fam}{num}"
             if code not in families[fam]:
@@ -222,13 +226,67 @@ def check_links(files):
 
 
 # --------------------------------------------------------------------------
-# 5: keyword registry vs parser prototype
+# 5: keyword registry vs the frozen Rust registry
 # --------------------------------------------------------------------------
 def first_column_keywords(line):
     cells = line.strip().split("|")[1:-1]
     if not cells:
         return []
     return re.findall(r"`([a-z][a-z0-9_]*)`", cells[0])
+
+
+def rust_keyword_sets():
+    """Read the frozen keyword registry out of the Rust source.
+
+    The registry is `compiler/crates/tds-lexer/src/keyword.rs`: a `Keyword`
+    enum, an `as_str` mapping from variant to spelling, and two const arrays
+    (`ACTIVE_KEYWORDS`, `RESERVED_KEYWORDS`) listing the variants. Parsing
+    that source keeps this checker independent of the Rust toolchain.
+    """
+    source = read(KEYWORD_REGISTRY)
+
+    # variant -> spelling, from the `as_str` match arms.
+    spellings = {}
+    in_as_str = False
+    for line in source.splitlines():
+        if "pub fn as_str(self) -> &'static str" in line:
+            in_as_str = True
+            continue
+        if in_as_str:
+            m = re.search(r'Keyword::(\w+)\s*=>\s*"([a-z][a-z0-9_]*)"', line)
+            if m:
+                spellings[m.group(1)] = m.group(2)
+                continue
+            if line.strip() == "}":
+                in_as_str = False
+
+    def const_array(name):
+        m = re.search(
+            r"pub const " + name + r":\s*\[Keyword;\s*\d+\]\s*=\s*\[(.*?)\];",
+            source,
+            re.S,
+        )
+        if not m:
+            fail("keywords", f"could not find {name} in {rel(KEYWORD_REGISTRY)}")
+            return []
+        return re.findall(r"Keyword::(\w+)", m.group(1))
+
+    def to_spellings(variants):
+        out = set()
+        for variant in variants:
+            if variant not in spellings:
+                fail(
+                    "keywords",
+                    f"{variant} in the Rust registry has no `as_str` spelling",
+                )
+                continue
+            out.add(spellings[variant])
+        return out
+
+    return (
+        to_spellings(const_array("ACTIVE_KEYWORDS")),
+        to_spellings(const_array("RESERVED_KEYWORDS")),
+    )
 
 
 def check_keywords():
@@ -256,26 +314,16 @@ def check_keywords():
         if line.strip().startswith("|"):
             reserved.update(first_column_keywords(line))
 
-    proto = read(PROTOTYPE)
+    registry_active, registry_reserved = rust_keyword_sets()
 
-    def proto_set(name):
-        m = re.search(name + r"\s*=\s*\{(.*?)\}", proto, re.S)
-        if not m:
-            fail("keywords", f"could not find {name} in {rel(PROTOTYPE)}")
-            return set()
-        return set(re.findall(r'"([a-z][a-z0-9_]*)"', m.group(1)))
-
-    proto_active = proto_set("ACTIVE_KEYWORDS")
-    proto_reserved = proto_set("RESERVED_KEYWORDS")
-
-    for kw in sorted(proto_active - active):
-        fail("keywords", f"prototype treats '{kw}' as active but the registry does not list it")
-    for kw in sorted(active - proto_active):
-        fail("keywords", f"registry lists active keyword '{kw}' but the prototype does not")
-    for kw in sorted(proto_reserved - reserved):
-        fail("keywords", f"prototype treats '{kw}' as reserved but the registry does not list it")
-    for kw in sorted(reserved - proto_reserved):
-        fail("keywords", f"registry lists reserved keyword '{kw}' but the prototype does not")
+    for kw in sorted(registry_active - active):
+        fail("keywords", f"the Rust registry treats '{kw}' as active but the registry does not list it")
+    for kw in sorted(active - registry_active):
+        fail("keywords", f"registry lists active keyword '{kw}' but the Rust registry does not")
+    for kw in sorted(registry_reserved - reserved):
+        fail("keywords", f"the Rust registry treats '{kw}' as reserved but the registry does not list it")
+    for kw in sorted(reserved - registry_reserved):
+        fail("keywords", f"registry lists reserved keyword '{kw}' but the Rust registry does not")
     for kw in sorted(active & reserved):
         fail("keywords", f"'{kw}' is listed as both active and reserved")
 
@@ -289,6 +337,18 @@ def check_keywords():
             fail("keywords", f"declared {declared_active} active keywords but the registry lists {len(active)}")
         if declared_reserved != len(reserved):
             fail("keywords", f"declared {declared_reserved} reserved keywords but the registry lists {len(reserved)}")
+        if declared_active != len(registry_active):
+            fail(
+                "keywords",
+                f"the specification declares {declared_active} active keywords but the Rust "
+                f"registry has {len(registry_active)}",
+            )
+        if declared_reserved != len(registry_reserved):
+            fail(
+                "keywords",
+                f"the specification declares {declared_reserved} reserved keywords but the Rust "
+                f"registry has {len(registry_reserved)}",
+            )
 
     return len(active), len(reserved)
 

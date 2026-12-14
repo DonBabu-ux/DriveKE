@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Status** | RECOMMENDATION — design guidance. §1's lexer categories are **IMPLEMENTED** in M1 (see `specification/TOOLCHAIN.md`); everything else remains unimplemented design |
-| **Milestone** | M0.1 (Prompt 2 §7); lexer categories realised in M1 |
-| **Audience** | The M1 Rust implementation |
+| **Status** | RECOMMENDATION — design guidance. §1's lexer categories are **IMPLEMENTED** in M1, the parser/AST in M2, and foundational semantic analysis in Batch 2 (see `specification/TOOLCHAIN.md`); everything else remains unimplemented design |
+| **Milestone** | M0.1 (Prompt 2 §7); lexer categories realised in M1, parser/AST in M2, semantic foundation in Batch 2 |
+| **Audience** | The Rust implementation through Batch 2 |
 
-The grammar in [`GRAMMAR.ebnf`](GRAMMAR.ebnf) was written to be directly implementable. This file records the implementation recommendations that follow from its structure. **Nothing beyond §1's lexer categories exists as code yet**; the only other running artifact is the throwaway Python parser prototype in `tests/grammar/` (a specification-verification tool, not the compiler). Claims of IMPLEMENTED/TESTED status are reserved for the Rust pipeline (M1+).
+The grammar in [`GRAMMAR.ebnf`](GRAMMAR.ebnf) was written to be directly implementable. This file records the implementation recommendations that follow from its structure. §1's lexer categories exist in `tds-lexer` (M1), the grammar is implemented by `tds-parser`/`tds-ast` (M2), and a foundational semantic checker exists in `tds-sema` (Batch 2). The throwaway Python harness in `tests/grammar/archive/` is historical design-verification evidence, not compiler code. Claims of IMPLEMENTED/TESTED status are reserved for real Rust code with passing tests.
 
 ## 1. Lexer token categories
 

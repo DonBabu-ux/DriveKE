@@ -1,0 +1,9 @@
+// EXPECT: PARSE FAILURE
+// D78: security policy constraint values are literals only for 1.0 — a
+// capability parameter must not be given an identifier.
+unit app.bad_security;
+
+security application do
+    default deny;
+    allow filesystem.read path some_directory;
+end

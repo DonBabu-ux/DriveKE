@@ -1,0 +1,16 @@
+// A deliberately broken program used by the parser's recovery test.
+// It contains five independent syntax errors; a recovering parser must
+// report all of them in one pass, not just the first.
+unit app.recovery;
+
+fn broken() -> Void do
+    var x := 1
+    var y: Int32;
+    when a == b == c do
+        stop;
+    end
+    1 = 2;
+end
+
+fn another(a) -> Void do
+end

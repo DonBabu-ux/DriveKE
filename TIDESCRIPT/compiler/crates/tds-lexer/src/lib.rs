@@ -26,7 +26,7 @@ pub mod lexer;
 pub mod span;
 pub mod token;
 
-pub use diagnostic::{Diagnostic, LexErrorCode, Severity};
+pub use diagnostic::{render, Diagnostic, LexErrorCode, Severity};
 pub use keyword::{Keyword, ACTIVE_KEYWORDS, KEYWORDS, RESERVED_KEYWORDS};
 pub use lexer::{lex, LexResult};
 pub use span::{Location, Span};

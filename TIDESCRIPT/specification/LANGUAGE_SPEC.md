@@ -188,16 +188,19 @@ source → lexer → parser → AST → semantic analysis → type checking → 
 
 | Family | Range | Meaning | Defined in |
 |---|---|---|---|
+| `TDS-L` | 0001–0009 | lexical diagnostics — tokens, literals, comments | [`SYNTAX.md`](SYNTAX.md) §16.1 |
+| `TDS-P` | 0001–0007 | syntactic diagnostics — grammar productions | [`SYNTAX.md`](SYNTAX.md) §16.2 |
 | `TDS-T` | 0001–0016 | compile-time type diagnostics | [`TYPE_SYSTEM.md`](TYPE_SYSTEM.md) §10 |
 | `TDS-B` | 0001–0010 | ownership/borrow diagnostics (B0010 is a runtime class) | [`MEMORY_MODEL.md`](MEMORY_MODEL.md) §11 |
 | `TDS-S` | 0001–0010 | security/effect/sandbox diagnostics (S0003/S0009/S0010 fire at runtime) | [`SECURITY_MODEL.md`](SECURITY_MODEL.md) §10 |
 | `TDS-R` | 0001–0012 | runtime traps and runtime-service errors | [`EXECUTION_MODEL.md`](EXECUTION_MODEL.md) §9.1 |
 
-Codes are stable: a code's condition never changes meaning silently. The M0.6 review verifies the catalogs mechanically (§16).
+Codes are stable: a code's condition never changes meaning silently. The
+consistency checker verifies the catalogs mechanically (§16).
 
 ---
 
-## 12. Consolidated decision index (D1–D85)
+## 12. Consolidated decision index (D1–D87)
 
 Decisions are logged in full in [`SYNTAX.md`](SYNTAX.md) §10; the grouping below is for orientation only.
 
@@ -209,16 +212,19 @@ Decisions are logged in full in [`SYNTAX.md`](SYNTAX.md) §10; the grouping belo
 | Security (policy-vs-grant, capabilities, revocation, secrets, FFI, crypto, sandbox parity, effects, auth) | D43–D53 | M0.4 |
 | Execution (pipeline, typed IR, generics representation, VM, artifacts, encoding, values, frames, traps, iteration, numerics, runtime duties, observability, native backend, parity) | D54–D71 | M0.5 |
 | Review resolutions (aliasing of shared handles, `none` literal, concurrency, lifetimes, raw-pointer API, `capability`, policy literals, imports, identifiers, aliases, collection literals, optional params/overloading, `match`, CLI surface) | D72–D85 | M0.6 |
+| Implementation resolutions (diagnostic family naming — `TDS-P` for parse) | D86 | M2 |
+| Implementation resolutions (unknown value identifier — `TDS-T0017`) | D87 | Batch 2 (M3 foundation) |
 
 ---
 
-## 13. Open questions (U1–U21)
+## 13. Open questions (U1–U22)
 
 | Status | Items |
 |---|---|
 | **Resolved** | U1–U5, U7, U10 (M0.2), U6, U8, U9, U11–U18 (M0.6) |
 | **Open — M4** | U19 (opcode table and `.tbc` layout), U21 (tail-call/deep-recursion policy) |
 | **Open — M4/M6** | U20 (`rtlib` API shape) |
+| **Open — M3** | U22 (unit-level item order dependence; the current analyzer is whole-unit/order-independent for item lookup and records this as an implementation assumption, not an approved language decision) |
 
 No question in the table is silently answered in prose; the full table with options, recommendations, and statuses is in [`SYNTAX.md`](SYNTAX.md) §11.
 
@@ -243,24 +249,27 @@ TideScript is **not** a renamed Python, Rust, Go, Java, or JavaScript. Its ident
 
 | Suite | Command | Latest result | What it proves |
 |---|---|---|---|
-| Grammar prototype regression | `python3 tests/grammar/check_grammar.py` | **15/15 pass** | the prototype still accepts the examples and rejects the negatives |
-| Syntax conformance corpus | `python3 tests/conformance/syntax/run_conformance.py` | **43/43 pass** (17 valid, 26 invalid) | token streams are accepted/rejected exactly as the grammar requires |
-| Specification consistency | `python3 tests/spec/check_spec_consistency.py` | **all checks pass** (D1–D85, U1–U21, 48 diagnostic codes, 42+5 keywords, links) | the documents agree with each other and with the parser prototype's keyword sets |
-| Documentation examples | `python3 tests/spec/check_doc_examples.py` | **all examples behave as documented** (22 blocks, 1 conceptual skip) | every `tds` block in the documents matches the grammar |
-| Rust lexer + CLI tests (M1) | `cd compiler && cargo test` | **51/51 pass** (19 lexer unit + 14 lexer conformance + 8 CLI unit + 10 CLI end-to-end) | the Rust lexer implements SYNTAX.md §8 exactly, and the `tide` binary behaves as specified in `TOOLCHAIN.md` |
+| Syntax conformance corpus | `cd compiler && cargo test -p tds-parser --test conformance` | **45/45 pass** (17 valid, 28 invalid) | the Rust parser accepts/rejects token streams exactly as the grammar requires, with the expected `TDS-P` code for every invalid case |
+| Negative grammar corpus | `cd compiler && cargo test -p tds-parser --test negative` | **7/7 pass** | the seven deliberately broken programs are rejected with the expected code |
+| Production coverage | `cd compiler && cargo test -p tds-parser --test production_coverage` | **6/6 pass** (119 productions) | **every** EBNF production has a Rust function and an AST node; the table cannot drift from the grammar |
+| Documentation examples | `cd compiler && cargo test -p tds-parser --test doc_examples` | **all examples behave as documented** (23 blocks, 1 conceptual skip) | every `tds` block in the documents matches the grammar |
+| Error recovery | `cd compiler && cargo test -p tds-parser --test recovery` | **5/5 pass** | one parse reports every syntax error in a file, not just the first, and never swallows a block closer |
+| Specification consistency | `python3 tests/spec/check_spec_consistency.py` | **all checks pass** (D1–D87, U1–U22, 65 diagnostic codes, 42+5 keywords, links) | the documents agree with each other and with the Rust keyword registry |
+| Semantic analyzer | `cd compiler && cargo test -p tds-sema` | **32/32 pass** | name resolution, scopes, foundational type rules, exact diagnostic codes, and graceful degradation for deferred features |
+| Full Rust workspace | `cd compiler && cargo test` | **107/107 pass** | lexer, parser, AST, semantic analyzer, documentation examples and the `tide` binary all pass together |
 
-None of these execute a TideScript program. **Nothing beyond the lexer is implemented**; see §17.
+None of these execute a TideScript program. The foundational semantic analyzer is implemented; the full type system, memory/security/effect checkers and all backends are not. See §17.
 
 ---
 
 ## 17. What is NOT implemented (explicit list)
 
-- A Rust **lexer** exists (M1, tested). There is still **no parser and no AST in Rust** — the Python prototype is a throwaway design tool, retired in M2.
-- No name resolution, type checker, inference engine, or `as`-conversion checking.
+- A Rust **lexer** (M1, tested), **parser + AST** (M2, tested), and **foundational semantic analyzer** (Batch 2, tested) exist. There is still **no complete type checker, no borrow checker, and no execution engine** in Rust. The Python prototype was archived in M2 (`tests/grammar/archive/`).
+- Name resolution, scope handling, foundational inference and `as`-conversion checking exist in `tds-sema`; the complete type system (including full generic instantiation and unspecified stdlib APIs) is not implemented.
 - No borrow checker, move tracking, refcounting, collector, arenas, or drop machinery.
 - No capability checker, effect checker, secret store, sandbox, crypto binding, or FFI marshalling.
 - No bytecode emitter, VM, runtime library, native backend, or linker.
-- The `tide` CLI exists but only lexes (`check`, `emit tokens`); `build`, `run`, `test`, `fmt`, and `doc` are **not implemented** and say so. There is no `tpm` package manager, LSP server, formatter, debugger, or documentation generator.
+- The `tide` CLI lexes, parses, and runs foundational semantic analysis (`check`, `emit tokens`, `emit ast`); `build`, `run`, `test`, `fmt`, and `doc` are **not implemented** and say so. There is no `tpm` package manager, LSP server, formatter, debugger, or documentation generator.
 - No executed TideScript program has ever existed.
 
-Implementation began at **M1** after the user approved the M0.6 review (2026-12-13). M1 delivers the lexer and the toolchain foundation only.
+Implementation began at **M1** after the user approved the M0.6 review (2026-12-13). M1 delivers the lexer and the toolchain foundation; M2 delivers the parser and the AST; Batch 2 delivers name resolution and the foundational semantic checker. See `REPORTS/BATCH2-SEMANTIC-ANALYSIS-REPORT.md`.

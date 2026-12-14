@@ -92,37 +92,69 @@ impl Diagnostic {
     /// Render the diagnostic with a source excerpt, in the familiar
     /// `error[CODE]: message` + caret form.
     pub fn render(&self, file: &str, source: &str) -> String {
-        let mut out = String::new();
-        out.push_str(&format!(
-            "{}[{}]: {}\n",
-            self.severity.as_str(),
+        render(
+            self.severity,
             self.code,
-            self.message
-        ));
-        out.push_str(&format!(
-            "  --> {}:{}:{}\n",
-            file, self.span.start.line, self.span.start.col
-        ));
-
-        let line_text = source
-            .lines()
-            .nth(self.span.start.line.saturating_sub(1) as usize)
-            .unwrap_or("");
-        let gutter = self.span.start.line.to_string();
-        let pad = " ".repeat(gutter.len());
-        out.push_str(&format!("{} |\n", pad));
-        out.push_str(&format!("{} | {}\n", gutter, line_text));
-        let width = (self.span.byte_len().max(1) as usize).min(line_text.len().max(1));
-        let caret_col = self.span.start.col.saturating_sub(1) as usize;
-        out.push_str(&format!(
-            "{} | {}{}\n",
-            pad,
-            " ".repeat(caret_col),
-            "^".repeat(width)
-        ));
-        if let Some(help) = &self.help {
-            out.push_str(&format!("{} = help: {}\n", pad, help));
-        }
-        out
+            &self.message,
+            self.span,
+            self.help.as_deref(),
+            file,
+            source,
+        )
     }
+}
+
+/// Render any diagnostic in the standard form.
+///
+/// This is shared by the lexer and the parser so that both report errors in
+/// exactly the same shape:
+///
+/// ```text
+/// error[TDS-L0002]: unterminated text literal
+///   --> src/main.tds:3:14
+///   |
+/// 3 |     var x := "unterminated;
+///   |              ^^^^^^^^^^^^^^
+/// ```
+pub fn render(
+    severity: Severity,
+    code: &str,
+    message: &str,
+    span: Span,
+    help: Option<&str>,
+    file: &str,
+    source: &str,
+) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "{}[{}]: {}\n",
+        severity.as_str(),
+        code,
+        message
+    ));
+    out.push_str(&format!(
+        "  --> {}:{}:{}\n",
+        file, span.start.line, span.start.col
+    ));
+
+    let line_text = source
+        .lines()
+        .nth(span.start.line.saturating_sub(1) as usize)
+        .unwrap_or("");
+    let gutter = span.start.line.to_string();
+    let pad = " ".repeat(gutter.len());
+    out.push_str(&format!("{} |\n", pad));
+    out.push_str(&format!("{} | {}\n", gutter, line_text));
+    let width = (span.byte_len().max(1) as usize).min(line_text.len().max(1));
+    let caret_col = span.start.col.saturating_sub(1) as usize;
+    out.push_str(&format!(
+        "{} | {}{}\n",
+        pad,
+        " ".repeat(caret_col),
+        "^".repeat(width)
+    ));
+    if let Some(help) = help {
+        out.push_str(&format!("{} = help: {}\n", pad, help));
+    }
+    out
 }

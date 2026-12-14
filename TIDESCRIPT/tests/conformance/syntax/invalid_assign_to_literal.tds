@@ -1,0 +1,8 @@
+// EXPECT: PARSE FAILURE
+// D1: the left side of an assignment must be an lvalue — a binding, a field
+// or an element access. A literal cannot be assigned to.
+unit app.bad_assign;
+
+fn main() -> Void do
+    1 = 2;
+end

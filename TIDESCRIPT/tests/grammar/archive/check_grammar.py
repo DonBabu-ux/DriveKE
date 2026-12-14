@@ -3,25 +3,29 @@
 TIDESCRIPT GRAMMAR VALIDATION HARNESS (M0.1)
 ============================================
 
-WHAT THIS IS
-  A development tool that checks every file in examples/ against
-  specification/GRAMMAR.ebnf, and checks that every file in
+**ARCHIVED AT M2 — DO NOT RUN, DO NOT EXTEND.**
+
+This file is kept as history only. The Rust parser in
+`compiler/crates/tds-parser/` replaced it; see
+`tests/grammar/archive/README.md` for the replacement map and
+`specification/COMPILER_READINESS.md` §7.3 for the criterion that retired it.
+
+WHAT THIS WAS
+  A development tool that checked every file in examples/ against
+  specification/GRAMMAR.ebnf, and checked that every file in
   tests/grammar/negative/ is REJECTED with a syntax error.
 
-  It is a hand-written tokenizer + recursive-descent parser transcribed
+  It was a hand-written tokenizer + recursive-descent parser transcribed
   from GRAMMAR.ebnf. Where they disagree, the EBNF is normative and this
   script must be fixed.
 
-WHAT THIS IS NOT
-  * Not the TideScript compiler. The compiler is Rust and starts at M1,
-    gated on the M0.6 specification review.
+WHAT THIS WAS NOT
+  * Not the TideScript compiler. The compiler is Rust.
   * Not a type checker, interpreter, or executor. No program is run,
     no output is produced, no semantics are tested.
-  * Not a deliverable of the language. It will be archived or deleted
-    once the Rust lexer/parser (M1/M2) supersedes it.
 
-USAGE
-  python3 tests/grammar/check_grammar.py        # from the TIDESCRIPT/ root
+USAGE (historical — the paths below no longer resolve)
+  python3 tests/grammar/archive/check_grammar.py   # from the TIDESCRIPT/ root
 """
 
 import glob

@@ -6,9 +6,10 @@
 //! * every `.tds` file in `examples/` and in the syntax conformance corpus
 //!   must lex without a lexical diagnostic (the corpus is about *syntax*, so
 //!   even the intentionally invalid files must be lexically well-formed);
-//! * the Rust keyword registry must agree with `specification/SYNTAX.md`;
-//! * it must also agree with the retired Python prototype, so the two
-//!   implementations cannot drift apart silently.
+//! * the Rust keyword registry must agree with `specification/SYNTAX.md`.
+//!
+//! The retired Python prototype used to be cross-checked here as well; it
+//! was archived in M2, when the Rust parser replaced it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -101,30 +102,6 @@ fn keyword_registry_matches_the_specification() {
 }
 
 #[test]
-fn keyword_registry_matches_the_python_prototype() {
-    let prototype =
-        fs::read_to_string(project_root().join("tests").join("grammar").join("check_grammar.py"))
-            .expect("prototype is readable");
-
-    let python_active = parse_python_set(&prototype, "ACTIVE_KEYWORDS");
-    let python_reserved = parse_python_set(&prototype, "RESERVED_KEYWORDS");
-
-    let rust_active: Vec<&str> = ACTIVE_KEYWORDS.iter().map(|k| k.as_str()).collect();
-    let rust_reserved: Vec<&str> = RESERVED_KEYWORDS.iter().map(|k| k.as_str()).collect();
-
-    assert_eq!(
-        sorted(&rust_active),
-        sorted(&python_active),
-        "the Rust and Python keyword registries disagree (active)"
-    );
-    assert_eq!(
-        sorted(&rust_reserved),
-        sorted(&python_reserved),
-        "the Rust and Python keyword registries disagree (reserved)"
-    );
-}
-
-#[test]
 fn reserved_keywords_are_reported_as_reserved() {
     for &keyword in RESERVED_KEYWORDS.iter() {
         assert!(keyword.is_reserved());
@@ -135,22 +112,6 @@ fn reserved_keywords_are_reported_as_reserved() {
             keyword.as_str()
         );
     }
-}
-
-fn parse_python_set(source: &str, name: &str) -> Vec<String> {
-    let start = source
-        .find(&format!("{} = {{", name))
-        .unwrap_or_else(|| panic!("{} not found in the prototype", name));
-    let rest = &source[start..];
-    let end = rest.find('}').expect("set is closed");
-    let body = &rest[rest.find('{').unwrap() + 1..end];
-    body.split(',')
-        .filter_map(|entry| {
-            let entry = entry.trim();
-            let inner = entry.strip_prefix('"')?.strip_suffix('"')?;
-            Some(inner.to_string())
-        })
-        .collect()
 }
 
 fn sorted<T: AsRef<str>>(values: &[T]) -> Vec<String> {

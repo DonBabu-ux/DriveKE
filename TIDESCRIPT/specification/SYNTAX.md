@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | APPROVED (design) — nothing here is implemented yet |
+| **Status** | APPROVED (design). Grammar, lexical rules and diagnostic families are implemented in Rust through Batch 2; any unimplemented rule is labelled as such in §16 |
 | **Milestone** | M0.1 — Grammar and syntax |
 | **Normative grammar** | [`GRAMMAR.ebnf`](GRAMMAR.ebnf) |
 | **Version** | 0.1.0-m0.1 (2026-12-12) |
@@ -400,17 +400,26 @@ All example files in [`/examples`](../examples) parse under `GRAMMAR.ebnf`:
 | `security.tds` | `security` block, `default deny`, parameterized `allow`/`deny` |
 | `modules.tds` | `bring` with alias, `open` visibility, type alias, doc comments, top-level `open const` |
 
-Verification is mechanical, not rhetorical. Two suites execute against a hand-written tokenizer + recursive-descent parser mirroring `GRAMMAR.ebnf` (written in Python — a throwaway tool, **not** the compiler):
+Verification is mechanical, not rhetorical. The suites execute against the **real
+Rust parser** (`compiler/crates/tds-parser/`), which implements this grammar
+1:1:
 
 ```
-python3 tests/grammar/check_grammar.py                    # 13/13 pass (2026-12-13)
-python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-13)
+cd compiler
+cargo test -p tds-parser --test conformance          # 45/45 pass (2026-12-14)
+cargo test -p tds-parser --test negative             #   7/7 pass (2026-12-14)
+cargo test -p tds-parser --test production_coverage  #   6/6 pass (2026-12-14)
+cargo test -p tds-parser --test doc_examples         #   1/1 pass (2026-12-14)
 ```
 
-- `tests/grammar/` — the parser prototype plus its own positive/negative regression set.
-- `tests/conformance/syntax/` — the Prompt-2 conformance corpus: 11 valid programs, 16 invalid programs covering declarations, expressions, function signatures, records, enums, generics, control flow, security, and reserved-keyword misuse.
+- `tests/conformance/syntax/` — the Prompt-2 conformance corpus: 17 valid programs and 28 invalid programs covering declarations, expressions, function signatures, records, enums, generics, control flow, security, and reserved-keyword misuse. Every invalid case asserts a **specific** `TDS-P` diagnostic code.
+- `tests/grammar/negative/` — seven programs the grammar must reject.
+- `production_coverage` — reads this file's EBNF and proves that **every** production has a Rust function and an AST node.
+- `doc_examples` — every ` ```tds ` block in every Markdown document under `TIDESCRIPT/` parses (or is rejected, where the document says it must be).
 
-**What these suites are:** grammar validation for the specification documents, used until the real Rust lexer/parser exists. **What they are not:** the TideScript compiler, a type checker, or any form of execution. No program is run, no output produced, no semantics tested. They will be archived when M1/M2 supersede them.
+**What these suites are:** grammar validation for the specification documents and for the parser itself. **What they are not:** the TideScript compiler, a type checker, or any form of execution. No program is run, no output produced, no semantics tested.
+
+Before M2, these suites ran against a throwaway Python prototype; it was archived in `tests/grammar/archive/` when the Rust parser superseded it.
 
 ---
 
@@ -503,6 +512,8 @@ python3 tests/conformance/syntax/run_conformance.py       # 27/27 pass (2026-12-
 | D83 | Optional parameters and overloading remain rejected | resolves U14; D23/D24 stand | RESOLVED-M0.6 → SYNTAX.md §5.2 |
 | D84 | `match` / pattern matching is not adopted for 1.0; `match` stays reserved, and Option/Result consumption uses `?` plus stdlib helpers | resolves U12 without freezing the pattern grammar; adopting it later remains possible because the keyword is reserved | RESOLVED-M0.6 → SYNTAX.md §14 |
 | D85 | The `tide` CLI surface is fixed as `build`/`run`/`check`/`test`/`fmt`/`doc`/`emit`; `tpm` handles dependencies; `tide.toml` is the manifest | promotes the M0.5 proposals to decisions so M5 can be planned against a stable surface | RESOLVED-M0.6 → EXECUTION_MODEL.md §8 |
+| D86 | Syntax diagnostics get their own family, **`TDS-P` (parse)**, separate from `TDS-L` (lexical), `TDS-T` (types), `TDS-B` (ownership/borrows), `TDS-S` (security) and `TDS-R` (runtime); `COMPILER_READINESS.md` §6's `TDS-E` example is superseded by the area-named families | the M0 specification named families by *area*, not by *stage*; a parse error must not be reported under a type or borrow code, and a stable code family per area is what tooling can filter on | RESOLVED-M2 → SYNTAX.md §16 |
+| D87 | An unresolved **value** identifier (a name in no enclosing scope, not imported and not predeclared) is `TDS-T0017`; it is a static semantic error, distinct from an unknown *type* (`TDS-T0001`) | the approved `TDS-T` catalog had codes for unknown types and unknown members, but not for the most common semantic error; a distinct stable code lets tooling and conformance tests name it exactly | RESOLVED-BATCH2 → TYPE_SYSTEM.md §10; IMPLEMENTED in `tds-sema` |
 
 ---
 
@@ -533,6 +544,7 @@ Nothing below is in the grammar. Each item names a recommendation, per engineeri
 | U19 | Bytecode opcode table and exact `.tbc` byte layout | — | fixed in M4 with the VM and its tests; M0.5 fixes the encoding rules only (D58/D59) | OPEN → M4 |
 | U20 | `rtlib` API shape (native/VM shared runtime library) | — | fixed in M4/M6; M0.5 fixes its responsibilities | OPEN → M4/M6 |
 | U21 | Tail-call optimization / deep-recursion handling | no TCO in v1 vs guaranteed TCO | keep frame growth + depth limit for v1; revisit if the depth limit bites in practice | OPEN → M4 (perf review) |
+| U22 | Are unit-level items order-dependent? | declarations visible only after their textual position vs whole-unit scope | whole-unit scope is the conservative implementation choice, but the M0 documents never fixed it; unit-level **constant** initializer ordering is separately fixed in TYPE_SYSTEM.md §5.10 | OPEN → M3 |
 
 ---
 
@@ -573,3 +585,77 @@ Where EBNF cannot express the restrictions: `?` is only meaningful on `Option`/`
 - Block forms (`fn`, `record`, `enum`, `security`, `do`, `when`/`otherwise`, `while`, `loop`, `for`, `each`, `unsafe`) are closed by `end` and take **no** terminating `;`.
 - Punctuation inventory: `; , . ( ) [ ] : := = ->` plus operators (§6.1). Every symbol has exactly one lexical meaning; maximal munch resolves multi-character tokens (`:=`, `..=`, `->`, …).
 - Whitespace and comments are token separators only — never significant beyond that; there is no indentation sensitivity.
+
+---
+
+## 16. Diagnostic families (normative)
+
+Every diagnostic TideScript emits belongs to exactly one family. The family is
+part of the code: `TDS-<letter><NNNN>`.
+
+| Family | Area | Emitted by | Status |
+|---|---|---|---|
+| `TDS-L` | lexical — tokens, literals, comments | `tds-lexer` | IMPLEMENTED (M1), TESTED |
+| `TDS-P` | syntactic — grammar productions | `tds-parser` | IMPLEMENTED (M2), TESTED |
+| `TDS-T` | types — inference, assignability, generics | `tds-sema` | foundational subset IMPLEMENTED (Batch 2), TESTED; full checker DEFERRED |
+| `TDS-B` | ownership and borrows — moves, `&`/`&mut`, `defer` | `tds-check` | APPROVED (M0.3), not implemented |
+| `TDS-S` | security — capabilities, policies, secrets | `tds-check` / runtime | APPROVED (M0.4), not implemented |
+| `TDS-R` | runtime — traps, sandbox limits, execution faults | VM / native backend | APPROVED (M0.5), not implemented |
+
+A code's **condition** is stable: the wording of the message may change, the
+meaning may not. A code is never reused for a different condition, and a
+condition never silently changes codes.
+
+> **Note (D86).** `COMPILER_READINESS.md` §6 gave `TDS-E` as an *example* of a
+> diagnostic code. The M0 specification named families by area (`T`, `B`, `S`,
+> `R`), so the parser takes `TDS-P` for **p**arse rather than joining the
+> `TDS-E` example. The example was illustrative; the area-named families are
+> normative.
+
+### 16.1 The `TDS-L` catalog (M1)
+
+Emitted by the lexer, before any parsing happens.
+
+| Code | Condition |
+|---|---|
+| `TDS-L0001` | A character that cannot begin any token. |
+| `TDS-L0002` | A text literal that is not terminated before the end of the line. |
+| `TDS-L0003` | A character literal that is malformed or not terminated. |
+| `TDS-L0004` | An escape sequence the language does not define. |
+| `TDS-L0005` | A malformed numeric literal — missing digits, a bad exponent, a trailing `.`. |
+| `TDS-L0006` | A misplaced `_` digit separator. |
+| `TDS-L0007` | A malformed `\u{…}` escape. |
+| `TDS-L0008` | A block comment that is never closed. |
+| `TDS-L0009` | A digit that is not valid for the literal's radix. |
+
+### 16.2 The `TDS-P` catalog (M2)
+
+These are the codes the Rust parser emits. Every one of them is exercised by
+the Rust test suite (`compiler/crates/tds-parser/tests/`).
+
+| Code | Condition |
+|---|---|
+| `TDS-P0001` | A token appears where the grammar cannot accept it — an assignment used as an expression, angle-bracket type parameters, a stray `otherwise` after a closed `when` chain, a missing operand after `&` or `managed`/`shared`, a missing name after `unsafe fn`. |
+| `TDS-P0002` | A required token is missing — `;`, `end`, `:`, `)`, `]`, `,`, a `do`, an `otherwise`. |
+| `TDS-P0003` | A keyword is used where an identifier is required — including the reserved keywords `match`, `trait`, `impl`, `self`, `capability`. |
+| `TDS-P0004` | The left-hand side of an assignment is not assignable — it must be a binding, a field, or an element access (D1). |
+| `TDS-P0005` | A non-associative operator was chained — comparison or range (`a < b < c`, `a..b..c`) (D4). |
+| `TDS-P0006` | A declaration is not permitted in this position — `const` in a record body (D20), `foreign fn` inside a record (D49), an untyped unit-level binding (D2), `open` before something that cannot be exported. |
+| `TDS-P0007` | A literal was required but something else was found — a capability parameter value that is not a literal (D78) — or a literal is syntactically invalid (`()` as a type). |
+
+### 16.3 Recovery rules (M2)
+
+One parse reports **every** syntax error in the file, not just the first
+(`COMPILER_READINESS.md` §5). Recovery is therefore part of the specification:
+
+- A **missing** `;` is *inserted*: the statement is closed at the point the
+  `;` should have been, and parsing continues with the next token. This is
+  what lets the parser find the next error instead of swallowing the next
+  statement.
+- Recovery resynchronizes at statement boundaries (`;`) and item boundaries
+  (an item keyword).
+- Recovery **never consumes a block closer** — `end`, `otherwise`, and `case`
+  are load-bearing under D3's single-`end` rule, so an `end` in the wrong
+  place must be reported, not skipped.
+- The parsed tree keeps the parts that were read successfully: a file with
+  errors still yields a `Unit` with the items that parsed.

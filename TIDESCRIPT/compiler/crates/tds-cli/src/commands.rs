@@ -1,18 +1,27 @@
-//! The `tide` subcommands (M1).
+//! The `tide` subcommands.
 //!
 //! The command surface is fixed by D85: `build`, `run`, `check`, `test`,
-//! `fmt`, `doc`, `emit`. In M1 only the lexical half is implemented:
+//! `fmt`, `doc`, `emit`. The current implementation covers the lexer, the
+//! parser and the **foundational** semantic analyser:
 //!
-//! | Command | M1 behaviour |
+//! | Command | Current behaviour |
 //! |---|---|
-//! | `check` | lexes the given sources (or every discovered `.tds` file) and reports lexical diagnostics. Parsing and type checking are **not** implemented yet. |
+//! | `check` | lexes, parses and semantically analyses the given sources (or every discovered `.tds` file), reporting `TDS-L`, `TDS-P` and `TDS-T` diagnostics. |
 //! | `emit tokens` | prints the token stream of a source file. |
+//! | `emit ast` | prints the parsed AST of a source file as an s-expression. |
 //! | `build`, `run`, `test`, `fmt`, `doc` | report honestly that they are not implemented yet, naming the milestone that owns them. |
+//!
+//! `check` deliberately lists what it does **not** check: ownership/borrows,
+//! capabilities and effects, generic instantiation, unspecified stdlib APIs,
+//! and every code-generation/runtime property.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use tds_ast::sexp;
 use tds_lexer::{lex, TokenKind};
+use tds_parser::Parser;
+use tds_sema::Analyzer;
 
 use crate::discover::discover_sources;
 use crate::manifest::{Manifest, Value};
@@ -39,7 +48,8 @@ pub fn run(args: &[String]) -> ExitCode {
         "-V" | "--version" | "version" => {
             println!("tide {}", VERSION);
             println!(
-                "TideScript compiler CLI — milestone M1 (lexer only); no TideScript program can be compiled or run yet."
+                "TideScript compiler CLI — milestone M2 (lexer and parser); no TideScript \
+                 program can be compiled or run yet."
             );
             ExitCode::SUCCESS
         }
@@ -59,13 +69,17 @@ pub fn run(args: &[String]) -> ExitCode {
 }
 
 fn print_help() {
-    println!("tide {} — TideScript compiler CLI (M1: lexer only)", VERSION);
+    println!(
+        "tide {} — TideScript compiler CLI (lexer, parser, foundational semantic analysis)",
+        VERSION
+    );
     println!();
     println!("Usage: tide <command> [options]");
     println!();
     println!("Commands:");
-    println!("  check [paths…]    Lex the given sources (or all discovered .tds files)");
+    println!("  check [paths…]    Lex, parse and semantically analyse sources (or all .tds files)");
     println!("  emit tokens FILE  Print the token stream of FILE");
+    println!("  emit ast FILE     Print the parsed AST of FILE as an s-expression");
     println!("  build             Not implemented yet — planned for M3/M4");
     println!("  run               Not implemented yet — planned for M4");
     println!("  test              Not implemented yet — planned for M5");
@@ -83,24 +97,32 @@ fn not_implemented(command: &str, milestone: &str) -> ExitCode {
         command, milestone
     );
     eprintln!(
-        "The M1 milestone delivers the lexer only; no TideScript program can be compiled or run yet."
+        "The current implementation delivers the lexer, the parser and foundational semantic \
+         analysis only; no TideScript program can be compiled or run yet."
     );
     ExitCode::from(EXIT_NOT_IMPLEMENTED)
 }
 
 fn command_emit(args: &[String]) -> ExitCode {
     let Some(subcommand) = args.first() else {
-        eprintln!("error: `tide emit` needs a subcommand (`tokens`)");
+        eprintln!("error: `tide emit` needs a subcommand (`tokens` or `ast`)");
         return ExitCode::from(EXIT_DIAGNOSTICS);
     };
-    if subcommand != "tokens" {
-        eprintln!(
-            "error: unknown `tide emit` subcommand `{}` (only `tokens` exists in M1)",
-            subcommand
-        );
-        return ExitCode::from(EXIT_DIAGNOSTICS);
+    match subcommand.as_str() {
+        "tokens" => command_emit_tokens(&args[1..]),
+        "ast" => command_emit_ast(&args[1..]),
+        other => {
+            eprintln!(
+                "error: unknown `tide emit` subcommand `{}` (only `tokens` and `ast` exist in M2)",
+                other
+            );
+            ExitCode::from(EXIT_DIAGNOSTICS)
+        }
     }
-    let Some(path) = args.get(1) else {
+}
+
+fn command_emit_tokens(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
         eprintln!("error: `tide emit tokens` needs a file");
         return ExitCode::from(EXIT_DIAGNOSTICS);
     };
@@ -136,6 +158,48 @@ fn command_emit(args: &[String]) -> ExitCode {
     }
 }
 
+fn command_emit_ast(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("error: `tide emit ast` needs a file");
+        return ExitCode::from(EXIT_DIAGNOSTICS);
+    };
+
+    let source = match std::fs::read_to_string(path) {
+        Ok(source) => source,
+        Err(err) => {
+            eprintln!("error: cannot read {}: {}", path, err);
+            return ExitCode::from(EXIT_DIAGNOSTICS);
+        }
+    };
+
+    let lexed = lex(&source);
+    for diagnostic in &lexed.diagnostics {
+        eprint!("{}", diagnostic.render(path, &source));
+    }
+    if !lexed.diagnostics.is_empty() {
+        return ExitCode::from(EXIT_DIAGNOSTICS);
+    }
+
+    let parsed = Parser::new(lexed.tokens).parse_unit_file();
+    for diagnostic in &parsed.diagnostics {
+        eprint!("{}", diagnostic.render(path, &source));
+    }
+    if !parsed.diagnostics.is_empty() {
+        return ExitCode::from(EXIT_DIAGNOSTICS);
+    }
+
+    match &parsed.unit {
+        Some(unit) => {
+            print!("{}", sexp::render(unit));
+            ExitCode::SUCCESS
+        }
+        None => {
+            eprintln!("error: {}: no AST was produced", path);
+            ExitCode::from(EXIT_DIAGNOSTICS)
+        }
+    }
+}
+
 fn command_check(args: &[String]) -> ExitCode {
     let manifest = load_manifest(Path::new("tide.toml"));
 
@@ -168,11 +232,36 @@ fn command_check(args: &[String]) -> ExitCode {
             }
         };
         files += 1;
-        let result = lex(&source);
-        for diagnostic in &result.diagnostics {
-            eprint!("{}", diagnostic.render(&path.display().to_string(), &source));
+        let name = path.display().to_string();
+
+        let lexed = lex(&source);
+        for diagnostic in &lexed.diagnostics {
+            eprint!("{}", diagnostic.render(&name, &source));
         }
-        if !result.diagnostics.is_empty() {
+        if !lexed.diagnostics.is_empty() {
+            failed += 1;
+            continue;
+        }
+
+        let parsed = Parser::new(lexed.tokens).parse_unit_file();
+        for diagnostic in &parsed.diagnostics {
+            eprint!("{}", diagnostic.render(&name, &source));
+        }
+        if !parsed.diagnostics.is_empty() {
+            failed += 1;
+            continue;
+        }
+
+        let Some(unit) = &parsed.unit else {
+            eprintln!("error: {}: no AST was produced", name);
+            failed += 1;
+            continue;
+        };
+        let analysed = Analyzer::new(unit).run();
+        for diagnostic in &analysed.diagnostics {
+            eprint!("{}", diagnostic.render(&name, &source));
+        }
+        if !analysed.is_ok() {
             failed += 1;
         }
     }
@@ -197,16 +286,17 @@ fn command_check(args: &[String]) -> ExitCode {
     }
 
     if failed > 0 {
-        eprintln!(
-            "error: {} of {} file(s) have lexical errors",
-            failed, files
-        );
+        eprintln!("error: {} of {} file(s) have errors", failed, files);
         return ExitCode::from(EXIT_DIAGNOSTICS);
     }
 
     println!(
-        "lexical check passed for {} file(s) — parsing and type checking are not implemented yet (M2/M3).",
+        "check passed for {} file(s): lexical, syntax and foundational semantic analysis.",
         files
+    );
+    println!(
+        "skipped checks: ownership/borrows (TDS-B), capabilities/security (TDS-S), effects, \
+         generic instantiation, unspecified standard-library APIs, and all code generation."
     );
     ExitCode::SUCCESS
 }

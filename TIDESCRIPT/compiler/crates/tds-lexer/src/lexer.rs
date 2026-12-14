@@ -84,12 +84,24 @@ struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     fn new(src: &'a str) -> Self {
-        Lexer {
+        let mut lexer = Lexer {
             src,
             pos: 0,
             line: 1,
             col: 1,
+        };
+        // A shebang line is allowed only at the very start of a file
+        // (`GRAMMAR.ebnf`: `unit_file = [ shebang ] , …`). It is trivia, not
+        // a token: the script interpreter line is not part of the program.
+        if lexer.src.starts_with("#!") {
+            while let Some(c) = lexer.peek() {
+                lexer.bump();
+                if c == '\n' {
+                    break;
+                }
+            }
         }
+        lexer
     }
 
     // ---- character helpers -------------------------------------------

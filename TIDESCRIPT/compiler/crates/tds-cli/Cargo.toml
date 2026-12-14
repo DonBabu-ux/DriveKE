@@ -3,7 +3,7 @@ name = "tds-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "The `tide` command-line interface (TideScript) — M1: lexer only"
+description = "The `tide` command-line interface (TideScript) — M2: lexer and parser"
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
@@ -13,4 +13,7 @@ name = "tide"
 path = "src/main.rs"
 
 [dependencies]
+tds-ast = { path = "../tds-ast" }
 tds-lexer = { path = "../tds-lexer" }
+tds-parser = { path = "../tds-parser" }
+tds-sema = { path = "../tds-sema" }

@@ -125,29 +125,32 @@ manifests, `#` inside a string).
 The command surface is fixed by **D85**: `build`, `run`, `check`, `test`,
 `fmt`, `doc`, `emit`. Dependency handling belongs to `tpm`, not `tide`.
 
-| Command | Purpose | M1 behaviour | Owning milestone |
+| Command | Purpose | Current behaviour | Owning milestone |
 |---|---|---|---|
 | `tide build` | Compile the project to a `.tbc` artifact | **not implemented** — exits with code 2 and names M3/M4 | M3/M4 |
 | `tide run` | Execute the project | **not implemented** — exits with code 2 and names M4 | M4 |
-| `tide check` | Check the project without producing artifacts | **lexical check only** — lexes the given paths (or every discovered `.tds` file), reports lexical diagnostics, prints the manifest entry unit and dependencies | M1 (lexing), M2/M3 (parsing and typing) |
+| `tide check` | Check the project without producing artifacts | **implemented front end** — lexes, parses and semantically analyses the given paths (or every discovered `.tds` file); reports `TDS-L`, `TDS-P` and `TDS-T` diagnostics, prints the manifest entry unit and dependencies, and states which checks are skipped | M1–Batch 2 (implemented); full typing DEFERRED |
 | `tide test` | Run the test suite | **not implemented** — exits with code 2 and names M5 | M5 |
 | `tide fmt` | Format sources | **not implemented** — exits with code 2 and names M5 | M5 |
 | `tide doc` | Generate documentation from `///` comments | **not implemented** — exits with code 2 and names M5 | M5 |
 | `tide emit tokens FILE` | Print the token stream of `FILE` | **implemented** — one token per line: kind, line, column, text | M1 |
+| `tide emit ast FILE` | Print the parsed AST of `FILE` | **implemented** — an s-expression with one node per AST type | M2 |
 
 ### 3.1 Exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Diagnostics were reported (lexical errors, unknown command, unreadable file) |
+| `1` | Diagnostics were reported (lexical, syntax or semantic errors; unknown command; unreadable file) |
 | `2` | The command exists but is **not implemented yet** |
 
 ### 3.2 Diagnostics
 
-Lexical diagnostics use the `TDS-L` family (`TDS-L0001`…`TDS-L0009`), which is
-new in M1 and is disjoint from the M0 families `TDS-T` (types), `TDS-B`
-(ownership/borrows), `TDS-S` (security) and `TDS-R` (runtime).
+Lexical diagnostics use `TDS-L0001`…`TDS-L0009` (M1), syntax diagnostics use
+`TDS-P0001`…`TDS-P0007` (M2), and foundational semantic diagnostics use
+`TDS-T0001`…`TDS-T0017` (Batch 2, with `TDS-T0017` added by D87). These
+families are disjoint from `TDS-B` (ownership/borrows), `TDS-S` (security) and
+`TDS-R` (runtime), which remain unimplemented design catalogs.
 
 The rendered form is:
 
@@ -168,13 +171,13 @@ implemented** — no `tpm` binary exists. It owns dependency resolution against
 
 ---
 
-## 4. Compiler workspace layout (M1)
+## 4. Compiler workspace layout (current)
 
 ```text
 compiler/
 ├── Cargo.toml               # workspace root
 ├── crates/
-│   ├── tds-lexer/           # the lexer (tds-lexer)
+│   ├── tds-lexer/           # the lexer (M1)
 │   │   ├── src/
 │   │   │   ├── lib.rs
 │   │   │   ├── lexer.rs    # the scanner
@@ -184,7 +187,19 @@ compiler/
 │   │   │   └── diagnostic.rs
 │   │   └── tests/
 │   │       └── lexer_conformance.rs   # binds the lexer to SYNTAX.md
-│   └── tds-cli/             # the `tide` binary (tds-cli)
+│   ├── tds-ast/             # the AST (M2)
+│   ├── tds-parser/          # the recursive-descent parser (M2)
+│   ├── tds-sema/            # semantic analysis and foundational typing (Batch 2)
+│   │   ├── src/
+│   │   │   ├── lib.rs
+│   │   │   ├── analyzer.rs
+│   │   │   ├── diagnostic.rs
+│   │   │   ├── types.rs
+│   │   │   ├── symbols.rs
+│   │   │   └── builtins.rs
+│   │   └── tests/
+│   │       └── analyzer.rs # exact-code semantic analyzer tests
+│   └── tds-cli/             # the `tide` binary
 │       ├── src/
 │       │   ├── main.rs
 │       │   ├── commands.rs
@@ -206,16 +221,18 @@ The workspace has **no external dependencies** (project rule 9) — `std` only.
 
 ---
 
-## 5. What M1 does not provide
+## 5. What the current implementation does not provide
 
 Stated explicitly so nothing here can be mistaken for a working compiler:
 
-- no parser — a token stream is not a program;
-- no type checker, borrow checker, capability checker or effect checker;
+- no complete type checker — `tds-sema` enforces only the foundational subset;
+- no borrow checker, capability checker or effect checker;
 - no runtime, VM, bytecode container, or native backend;
 - no `tpm` package manager;
 - no formatter, documentation generator, LSP server, or debugger;
 - **no TideScript program has ever been executed.**
 
-See `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md` for the milestone report and
+See `REPORTS/M1-COMPILER-FOUNDATION-REPORT.md`,
+`REPORTS/M2-PARSER-AST-REPORT.md` and
+`REPORTS/BATCH2-SEMANTIC-ANALYSIS-REPORT.md` for milestone reports, and
 `specification/LANGUAGE_SPEC.md` for the consolidated language specification.

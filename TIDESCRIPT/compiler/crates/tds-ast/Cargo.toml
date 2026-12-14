@@ -1,0 +1,12 @@
+[package]
+name = "tds-ast"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "TideScript abstract syntax tree — one node per GRAMMAR.ebnf production (M2)"
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+tds-lexer = { path = "../tds-lexer" }

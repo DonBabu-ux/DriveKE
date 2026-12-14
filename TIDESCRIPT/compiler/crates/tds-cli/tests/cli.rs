@@ -1,9 +1,9 @@
-//! End-to-end CLI tests for `tide` (M1).
+//! End-to-end CLI tests for `tide` (M2).
 //!
 //! These tests run the real binary as a subprocess, so they prove the
 //! executable works — not merely that its internal functions do.
 //!
-//! They also pin the honesty rules of the M1 milestone: commands that belong
+//! They also pin the honesty rules of the M2 milestone: commands that belong
 //! to later milestones must say so and must not pretend to succeed.
 
 use std::fs;
@@ -79,7 +79,7 @@ fn check_accepts_a_valid_source_file() {
     let source = dir.join("main.tds");
     fs::write(
         &source,
-        "unit app.main;\n\nfn main() -> Void do\n    console.print(\"hi\");\nend\n",
+        "unit app.main;\n\nbring core.console;\n\nfn main() -> Void do\n    console.print(\"hi\");\nend\n",
     )
     .unwrap();
 
@@ -91,16 +91,15 @@ fn check_accepts_a_valid_source_file() {
         stderr(&output)
     );
     let text = stdout(&output);
-    assert!(text.contains("lexical check passed for 1 file(s)"), "{}", text);
+    assert!(text.contains("check passed for 1 file(s)"), "{}", text);
     assert!(
-        text.contains("parsing and type checking are not implemented yet"),
+        text.contains("skipped checks: ownership/borrows"),
         "check must state what it does not do: {}",
         text
     );
 
     fs::remove_dir_all(&dir).ok();
 }
-
 #[test]
 fn check_reports_lexical_errors_with_a_stable_code() {
     let dir = temp_dir("invalid");
@@ -154,7 +153,7 @@ fn later_milestone_commands_refuse_to_run() {
             text
         );
         assert!(
-            text.contains("M1 milestone delivers the lexer only"),
+            text.contains("current implementation delivers the lexer, the parser and foundational semantic analysis only"),
             "`tide {}` must state the real milestone status: {}",
             command,
             text
@@ -198,7 +197,7 @@ fn check_discovers_sources_and_reads_the_manifest() {
         stderr(&output)
     );
     let text = stdout(&output);
-    assert!(text.contains("lexical check passed for 1 file(s)"), "{}", text);
+    assert!(text.contains("check passed for 1 file(s)"), "{}", text);
     assert!(text.contains("entry unit: app.main"), "{}", text);
     assert!(text.contains("dependency: core = 0.2.0"), "{}", text);
 
@@ -212,10 +211,116 @@ fn a_broken_manifest_is_reported_as_a_warning() {
     fs::write(dir.join("tide.toml"), "[package\nname = \"x\"\n").unwrap();
 
     let output = run_in(&dir, &["check"]);
-    // The manifest problem is a warning: the lexical check still runs.
+    // The manifest problem is a warning: the syntax check still runs.
     assert!(output.status.success());
     assert!(stderr(&output).contains("warning:"), "{}", stderr(&output));
     assert!(stderr(&output).contains("unterminated table header"), "{}", stderr(&output));
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn check_reports_syntax_errors_with_a_stable_code() {
+    let dir = temp_dir("syntax-error");
+    // A missing `;` after the local binding.
+    fs::write(
+        dir.join("bad.tds"),
+        "unit app.bad;\nfn main() -> Void do\n    var x := 1\nend\n",
+    )
+    .unwrap();
+
+    let output = run_in(&dir, &["check", "bad.tds"]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("TDS-P0002"), "{}", text);
+    assert!(text.contains("bad.tds:4:1"), "{}", text);
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn check_reports_every_error_in_a_file_not_just_the_first() {
+    let dir = temp_dir("many-errors");
+    fs::write(
+        dir.join("bad.tds"),
+        "unit app.bad;\nfn main() -> Void do\n    var x := 1\n    1 = 2;\n    when a == b == c do\n        stop;\n    end\nend\n",
+    )
+    .unwrap();
+
+    let output = run_in(&dir, &["check", "bad.tds"]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("TDS-P0002"), "{}", text);
+    assert!(text.contains("TDS-P0004"), "{}", text);
+    assert!(text.contains("TDS-P0005"), "{}", text);
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn emit_ast_prints_the_parsed_tree() {
+    let dir = temp_dir("emit-ast");
+    fs::write(
+        dir.join("main.tds"),
+        "unit app.main;\n\nfn add(a: Int32, b: Int32) -> Int32 do\n    give a + b;\nend\n",
+    )
+    .unwrap();
+
+    let output = run_in(&dir, &["emit", "ast", "main.tds"]);
+    assert!(
+        output.status.success(),
+        "emit ast failed: {}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    let text = stdout(&output);
+    assert!(text.contains("(unit app main"), "{}", text);
+    assert!(text.contains("(fn add"), "{}", text);
+    assert!(text.contains("(param a Int32)"), "{}", text);
+    assert!(text.contains("(+ a b)"), "{}", text);
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn emit_ast_refuses_to_print_a_broken_tree() {
+    let dir = temp_dir("emit-ast-bad");
+    fs::write(dir.join("bad.tds"), "unit app.bad;\nfn main() -> Void do\nend\n").unwrap();
+
+    // The file above is valid, so `emit ast` succeeds.
+    let output = run_in(&dir, &["emit", "ast", "bad.tds"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    fs::write(dir.join("bad.tds"), "unit app.bad;\nfn main() -> Void do\n    var x := ;\nend\n").unwrap();
+    let output = run_in(&dir, &["emit", "ast", "bad.tds"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("TDS-P"), "{}", stderr(&output));
+
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn emit_rejects_unknown_subcommands() {
+    let output = tide().args(["emit", "nonsense"]).output().expect("tide runs");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stderr(&output).contains("unknown `tide emit` subcommand"));
+}
+
+
+#[test]
+fn check_reports_semantic_errors_with_a_stable_code() {
+    let dir = temp_dir("semantic-error");
+    fs::write(
+        dir.join("main.tds"),
+        "unit app.main;\nfn main() -> Void do\n    missing();\nend\n",
+    )
+    .unwrap();
+
+    let output = run_in(&dir, &["check", "main.tds"]);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stderr(&output);
+    assert!(text.contains("TDS-T0017"), "{}", text);
+    assert!(text.contains("unknown identifier `missing`"), "{}", text);
 
     fs::remove_dir_all(&dir).ok();
 }
