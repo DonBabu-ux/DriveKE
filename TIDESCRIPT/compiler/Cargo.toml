@@ -5,6 +5,7 @@ members = [
     "crates/tds-ast",
     "crates/tds-parser",
     "crates/tds-sema",
+    "crates/tds-tir",
     "crates/tds-cli",
 ]
 
